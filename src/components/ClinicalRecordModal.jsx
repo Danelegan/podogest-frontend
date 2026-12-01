@@ -1968,9 +1968,7 @@ function ClinicalRecordModal({
               role="dialog"
               aria-modal="true"
               aria-labelledby="clinical-modal-title"
-              aria-describedby={
-                registeredLabel ? 'clinical-modal-meta clinical-modal-registered' : 'clinical-modal-meta'
-              }
+              aria-describedby="clinical-modal-meta"
               tabIndex={-1}
               onKeyDown={handleDialogKeyDown}
               onSubmit={handleSubmit}
@@ -1992,12 +1990,10 @@ function ClinicalRecordModal({
                   <p id="clinical-modal-meta" className="clinical-header__meta">
                     {recordLabel}
                     {appointmentDate && ` · ${formatDateString(appointmentDate)}`}
+                    {registeredLabel && (
+                      <span>{` · ${registeredLabel}`}</span>
+                    )}
                   </p>
-                  {registeredLabel && (
-                    <p id="clinical-modal-registered" className="clinical-header__registered">
-                      {registeredLabel}
-                    </p>
-                  )}
                 </div>
                 <button
                   type="button"
@@ -2248,7 +2244,7 @@ function ClinicalRecordModal({
                           name="diagnostico"
                           value={form.diagnostico}
                           onChange={handleChange}
-                          rows={3}
+                          rows={2}
                           placeholder="Ej.: Onicocriptosis leve en hallux derecho"
                         />
                         <TextAreaField
@@ -2260,7 +2256,7 @@ function ClinicalRecordModal({
                           name="observaciones"
                           value={form.observaciones}
                           onChange={handleChange}
-                          rows={3}
+                          rows={2}
                           placeholder="Ej.: Paciente refiere dolor al caminar hace 2 semanas"
                         />
                       </div>
@@ -2517,7 +2513,7 @@ function ClinicalRecordModal({
                             value={form.tratamiento}
                             onChange={handleChange}
                             onBlur={checkField('tratamiento')}
-                            rows={3}
+                            rows={2}
                             placeholder="Ej.: Onicotomía y fresado de hiperqueratosis"
                           />
                         </div>
@@ -2582,7 +2578,7 @@ function ClinicalRecordModal({
                                 name="indicaciones"
                                 value={form.indicaciones}
                                 onChange={handleChange}
-                                rows={3}
+                                rows={2}
                                 placeholder="Ej.: Aplicar por 5 días todas las noches con los pies secos"
                               />
                             </div>
