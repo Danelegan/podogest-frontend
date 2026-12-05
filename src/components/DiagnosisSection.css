@@ -1,5 +1,5 @@
-/* Franja del diagnóstico, entre el inicio y los servicios. Colores y
-   tipografía desde los tokens globales de :root (index.css). */
+/* Banda del diagnóstico, entre el inicio y los servicios. Solo colores de
+   :root (index.css); las medidas siguen las del hero. */
 .diagnosis,
 .diagnosis *,
 .diagnosis *::before,
@@ -8,149 +8,353 @@
 }
 
 .diagnosis {
-  background: var(--color-success-soft);
-  color: var(--color-text);
+  /* Tono propio, más oscuro que el hero arriba y verde petróleo abajo. */
+  --diagnosis-top: var(--color-bg-deeper);
+  --diagnosis-end: color-mix(in srgb, var(--color-bg-deeper) 70%, var(--color-success-strong));
+  --diagnosis-next: var(--color-surface); /* fondo de .services */
+  --diagnosis-fade: clamp(7.5rem, 11vw, 10rem); /* degradado inferior */
+  --diagnosis-rings-top: 260px; /* cuánto sobresalen los anillos por arriba */
+  position: relative;
+  isolation: isolate;
+  overflow: hidden; /* recorta los anillos del fondo */
+  /* border-box: bajo la línea superior va el tono de arriba, no el de abajo. */
+  background: linear-gradient(165deg, var(--diagnosis-top) 0%, var(--diagnosis-end) 100%) border-box;
+  border-top: 1px solid color-mix(in srgb, var(--color-on-dark-soft) 15%, transparent);
+  color: var(--color-on-dark-soft);
   font-family: var(--font-ui);
-  padding: 3.5rem 1.5rem;
   text-align: left;
+  /* El contenido termina antes de que empiece el degradado. */
+  padding: 4.5rem 1.5rem calc(var(--diagnosis-fade) + 1rem);
+}
+
+/* Empalme con la sección siguiente. Parte transparente para fundirse con la
+   diagonal sin escalón, pasa por su tono final y llega al fondo de Servicios. */
+.diagnosis::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: var(--diagnosis-fade);
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--diagnosis-end) 0%, transparent),
+    var(--diagnosis-end) 22%,
+    color-mix(in srgb, var(--diagnosis-end) 94%, var(--diagnosis-next)) 35%,
+    color-mix(in srgb, var(--diagnosis-end) 80%, var(--diagnosis-next)) 49%,
+    color-mix(in srgb, var(--diagnosis-end) 55%, var(--diagnosis-next)) 63%,
+    color-mix(in srgb, var(--diagnosis-end) 28%, var(--diagnosis-next)) 78%,
+    color-mix(in srgb, var(--diagnosis-end) 9%, var(--diagnosis-next)) 90%,
+    var(--diagnosis-next)
+  );
+}
+
+/* Anillos tenues arriba a la derecha. */
+.diagnosis::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--diagnosis-rings-top) * -1);
+  right: -220px;
+  width: 560px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle closest-side,
+    transparent 0 43px,
+    color-mix(in srgb, var(--color-success-brand) 16%, transparent) 43px 44px
+  );
+  /* Aparecen de a poco desde el borde con el hero, sin cortarse en seco. En la
+     máscara solo importa la opacidad, no el color. */
+  mask-image: linear-gradient(
+    transparent var(--diagnosis-rings-top),
+    var(--color-bg-deeper) calc(var(--diagnosis-rings-top) + 120px)
+  );
 }
 
 .diagnosis__container {
-  max-width: 960px;
+  max-width: 1100px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   align-items: center;
-  gap: 3.5rem;
+  gap: 4rem;
 }
 
-.diagnosis__cloud {
+/* ---------- Ilustración y ticket ---------- */
+
+.diagnosis__visual {
   position: relative;
-  width: 300px;
-  aspect-ratio: 300 / 215;
-  text-align: center;
-  filter: drop-shadow(0 16px 24px rgba(28, 55, 102, 0.18));
-}
-
-.diagnosis__cloud svg {
-  position: absolute;
-  inset: 0;
   width: 100%;
-  height: 100%;
-  fill: var(--color-surface);
+  max-width: 440px;
+  justify-self: center;
+  padding-bottom: 1rem;
 }
 
-.diagnosis__cloud p {
-  position: relative;
+.diagnosis__art {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.diagnosis__art * {
+  vector-effect: non-scaling-stroke; /* línea fina a cualquier tamaño */
+}
+
+.diagnosis__disc {
+  fill: color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+
+.diagnosis__ring {
+  stroke: color-mix(in srgb, var(--color-success-brand) 32%, transparent);
+}
+
+.diagnosis__lines {
+  stroke: var(--color-on-dark-soft);
+}
+
+.diagnosis__levels {
+  opacity: 0.55;
+}
+
+.diagnosis__accent {
+  stroke: var(--color-success-brand);
+}
+
+.diagnosis__ticket {
+  position: absolute;
+  left: 11%;
+  right: 11%;
+  bottom: 0;
+  padding: 1.5rem 1.6rem 1.25rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-warm);
+  color: var(--color-text);
+  box-shadow: 0 18px 36px color-mix(in srgb, var(--color-bg-deeper) 55%, transparent);
+  transform: rotate(-3deg);
+}
+
+/* Borde punteado interior. */
+.diagnosis__ticket::before {
+  content: '';
+  position: absolute;
+  inset: 0.5rem;
+  border: 1px dashed var(--color-border-input);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+.diagnosis__ticket-top {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 23%;
-}
-
-.diagnosis__tag {
-  padding: 0.2rem 0.7rem;
-  border-radius: var(--radius-pill);
-  background: var(--color-success); /* blanco encima: 5.02:1 */
-  color: var(--color-on-primary);
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--color-text-muted); /* 5.10:1 */
   font-size: var(--text-xs);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
   text-transform: uppercase;
 }
 
-.diagnosis__name {
-  margin-top: 0.4rem;
-  font-size: var(--text-sm);
+.diagnosis__ticket-name {
+  margin-top: 0.75rem;
+  font-size: 0.95rem;
   font-weight: 600;
+  line-height: 1.35;
 }
 
-.diagnosis__price {
+.diagnosis__ticket-price {
   font-family: var(--font-display);
-  font-size: 3rem;
-  font-weight: 600;
+  font-size: 3.4rem;
+  font-weight: 500;
   line-height: 1.1;
-  color: var(--color-primary-strong);
+  color: var(--color-success-strong); /* 5.78:1 */
 }
+
+/* ---------- Texto ---------- */
 
 .diagnosis__title {
-  margin: 0 0 0.9rem;
+  margin: 0 0 1.25rem;
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-size: clamp(2rem, 3.6vw, 3rem);
   font-weight: 500;
-  line-height: 1.15;
+  line-height: 1.12;
   letter-spacing: -0.01em;
-  color: var(--color-text);
+  color: var(--color-surface);
   text-wrap: balance;
 }
 
+.diagnosis__title em {
+  font-style: italic;
+  color: var(--color-success-brand); /* 5.20:1 */
+}
+
 .diagnosis__text {
-  font-size: 1rem;
+  max-width: 46ch;
+  font-size: 1.1rem;
   line-height: 1.6;
 }
 
+/* Línea fina con un pulso a la izquierda. */
+.diagnosis__rule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  margin: 1.5rem 0 1rem;
+  overflow: hidden;
+  /* Fuera de la pantalla el navegador no la dibuja ni la anima. */
+  content-visibility: auto;
+}
+
+.diagnosis__rule svg {
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--color-success-brand);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.diagnosis__rule::after {
+  content: '';
+  flex: 1;
+  height: 3px;
+  background: color-mix(in srgb, var(--color-success-brand) 45%, transparent);
+}
+
+/* El latido en movimiento solo existe si se admite animación. */
+.diagnosis__sweep {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .diagnosis__beat-still {
+    display: none;
+  }
+
+  /* Línea base apenas visible, de lado a lado. */
+  .diagnosis__rule::after {
+    background: color-mix(in srgb, var(--color-success-brand) 28%, transparent);
+  }
+
+  /* Ocupa todo el ancho para que 100% de desplazamiento sea la línea entera;
+     el trazo mide siempre lo mismo y no se deforma. */
+  .diagnosis__sweep {
+    display: block;
+    position: absolute;
+    inset: 0;
+    color: var(--color-success-brand);
+    animation: diagnosis-beat 2.8s linear infinite;
+  }
+
+  .diagnosis__sweep svg {
+    display: block;
+    fill: none;
+    stroke-width: 5;
+    stroke-linejoin: round;
+  }
+}
+
+@keyframes diagnosis-beat {
+  from {
+    transform: translateX(-140px); /* ancho del trazo */
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
 .diagnosis__terms {
-  margin-top: 0.75rem;
-  padding-left: 0.85rem;
-  border-left: 3px solid var(--color-success-brand);
-  font-size: 0.95rem;
+  max-width: 52ch;
+  color: var(--color-surface);
+  font-size: 0.9rem;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .diagnosis__book {
   min-height: 48px;
-  margin-top: 1.5rem;
-  padding: 0 1.5rem;
-  border: 1px solid var(--color-primary-strong);
-  border-radius: 4px;
-  background: var(--color-primary-strong);
-  color: var(--color-on-primary);
+  margin-top: 1.75rem;
+  padding: 0 1.75rem;
+  border: 1px solid var(--color-surface);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-primary); /* 5.06:1 */
   font-family: inherit;
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: inherit;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .diagnosis__book:hover {
-  background: var(--color-bg-deep);
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary-soft);
+  color: var(--color-primary-strong); /* 5.92:1 */
 }
 
 .diagnosis__book:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .diagnosis__cloud {
-    animation: diagnosis-float 4.5s ease-in-out infinite;
-  }
-}
-
-@keyframes diagnosis-float {
-  50% {
-    transform: translateY(-10px);
-  }
+  outline: 2px solid var(--color-surface);
+  outline-offset: 3px;
 }
 
 @media (max-width: 768px) {
   .diagnosis {
-    padding: 2.5rem 1rem;
+    --diagnosis-fade: 6rem;
+    --diagnosis-rings-top: 300px;
+    padding: 2.5rem 1rem calc(var(--diagnosis-fade) + 1rem);
+  }
+
+  .diagnosis::before {
+    right: -300px;
   }
 
   .diagnosis__container {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
+    gap: 2rem;
   }
 
-  .diagnosis__cloud {
-    width: min(280px, 100%);
-    justify-self: center;
+  .diagnosis__visual {
+    max-width: 300px;
+  }
+
+  .diagnosis__ticket {
+    left: 9%;
+    right: 9%;
+    padding: 1.15rem 1.15rem 0.9rem;
+  }
+
+  .diagnosis__ticket-top {
+    letter-spacing: 0.06em;
+  }
+
+  .diagnosis__ticket-name {
+    margin-top: 0.45rem;
+    font-size: 0.85rem;
+  }
+
+  .diagnosis__ticket-price {
+    font-size: 2.4rem;
+  }
+
+  .diagnosis__text {
+    font-size: 1.05rem;
   }
 
   .diagnosis__book {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diagnosis__book {
+    transition: none;
   }
 }
