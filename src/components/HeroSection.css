@@ -261,6 +261,15 @@
   }
 }
 
+/* ---------- Escritorio: la foto queda más cerca de la banda siguiente ---------- */
+
+/* Después de la regla de tablet: en 1024px justos manda esta. */
+@media (min-width: 1024px) {
+  .hero {
+    padding-bottom: var(--space-7);
+  }
+}
+
 /* ---------- Móvil: una columna, alineada a la izquierda ---------- */
 
 @media (max-width: 768px) {
