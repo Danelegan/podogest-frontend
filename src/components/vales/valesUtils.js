@@ -213,6 +213,7 @@ export const MESSAGES = {
   codeNotFound: 'No encontramos ese código',
   valeNotFound: 'No encontramos ese vale.',
   forbidden: 'Tu cuenta no tiene permiso para usar los vales.',
+  locked: 'Los montos están protegidos. Desbloquea y vuelve a intentarlo.',
   network:
     'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
   generic: 'Algo salió mal. Inténtalo de nuevo.',
@@ -241,11 +242,14 @@ export function throttledMessage(retryAfterSeconds) {
 // Traduce una respuesta del servidor a algo que la pantalla sabe mostrar.
 // `action`: 'listar' | 'emitir' | 'consultar' | 'detalle' | 'activar' |
 //           'canjear' | 'anular' | 'ajustar' | 'movimientos'
-// kind: session | disabled | notfound | conflict | repeated | field | throttled
+// kind: session | locked | disabled | notfound | conflict | repeated | field | throttled
 //       | forbidden | network | generic
 export function classifyError({ status, data, retryAfter, network }, action) {
   if (network) return { kind: 'network', message: MESSAGES.network }
   if (status === 401) return { kind: 'session', message: '' }
+  if (status === 403 && data?.code === 'montos_bloqueados') {
+    return { kind: 'locked', message: MESSAGES.locked }
+  }
   if (status === 403) return { kind: 'forbidden', message: MESSAGES.forbidden }
   if (status === 404) {
     if (action === 'listar' || action === 'emitir') {

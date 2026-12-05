@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Copy, Printer } from 'lucide-react'
+import useMontos from '../../hooks/useMontos'
+import Protegido from '../Desbloqueo'
 import ValesDialog from './ValesDialog'
 import Field from './ValesField'
 import { valesRequest } from './valesApi'
@@ -22,6 +24,9 @@ function EmitirDialog({ onClose, onIssued, onDisabled, onSessionExpired }) {
   const [fieldErrors, setFieldErrors] = useState({})
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // El servidor pidió desbloquear antes de hacer la operación.
+  const [needsUnlock, setNeedsUnlock] = useState(false)
+  const { desbloqueado } = useMontos()
   const [issued, setIssued] = useState(null)
   const [copyMessage, setCopyMessage] = useState('')
   const headingRef = useRef(null)
@@ -55,6 +60,7 @@ function EmitirDialog({ onClose, onIssued, onDisabled, onSessionExpired }) {
     if (Object.keys(errors).length) return reject(errors)
     setBusy(true)
     setError('')
+    setNeedsUnlock(false)
     const nota = values.nota.trim()
     const response = await valesRequest('emitir/', {
       method: 'POST',
@@ -70,6 +76,7 @@ function EmitirDialog({ onClose, onIssued, onDisabled, onSessionExpired }) {
     const problem = classifyError(response, 'emitir')
     if (problem.kind === 'session') return onSessionExpired()
     if (problem.kind === 'disabled') return onDisabled()
+    if (problem.kind === 'locked') return setNeedsUnlock(true)
     if (problem.kind === 'field' && ['cantidad', 'monto', 'nota'].includes(problem.field)) {
       return reject({ [problem.field]: problem.message })
     }
@@ -216,6 +223,14 @@ function EmitirDialog({ onClose, onIssued, onDisabled, onSessionExpired }) {
             {error}
           </p>
         )}
+        {needsUnlock &&
+          (desbloqueado ? (
+            <p role="status" className="vales-note">
+              Desbloqueado. Vuelve a intentarlo.
+            </p>
+          ) : (
+            <Protegido texto="Los montos están protegidos. Desbloquea para continuar." abierto />
+          ))}
         <div className="vales-actions">
           <button type="submit" className="vales-btn vales-btn--primary" aria-disabled={busy}>
             {busy ? 'Emitiendo…' : 'Emitir vales'}

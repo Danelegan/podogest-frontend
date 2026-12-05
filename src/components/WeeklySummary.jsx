@@ -10,6 +10,8 @@ import {
   weekdayName,
   WeeklySummaryError,
 } from '../utils/weeklySummary'
+import useMontos from '../hooks/useMontos'
+import Protegido from './Desbloqueo'
 import './WeeklySummary.css'
 
 // La preferencia "Ocultar montos" es la de la tarjeta "Ganancias" (que tiene el
@@ -198,22 +200,28 @@ function Summary({ data, hidden }) {
           <h3 id="weekly-money" className="weekly__card-title">
             Ganancias de la semana
           </h3>
-          <p className="weekly__total" aria-live="polite">
-            <span className="weekly__sr-only">Total de la semana: </span>
-            <Amount value={earnings.total} hidden={hidden} />
-          </p>
-          <BarList
-            caption="Ganancias de la semana por medio de pago"
-            labelHeader="Medio de pago"
-            valueHeader="Monto"
-            hideBars={hidden}
-            rows={earnings.methods.map((method) => ({
-              key: method.id,
-              label: method.label,
-              value: method.amount,
-              display: <Amount value={method.amount} hidden={hidden} />,
-            }))}
-          />
+          {earnings.locked ? (
+            <Protegido texto="Los montos están protegidos" />
+          ) : (
+            <>
+              <p className="weekly__total" aria-live="polite">
+                <span className="weekly__sr-only">Total de la semana: </span>
+                <Amount value={earnings.total} hidden={hidden} />
+              </p>
+              <BarList
+                caption="Ganancias de la semana por medio de pago"
+                labelHeader="Medio de pago"
+                valueHeader="Monto"
+                hideBars={hidden}
+                rows={earnings.methods.map((method) => ({
+                  key: method.id,
+                  label: method.label,
+                  value: method.amount,
+                  display: <Amount value={method.amount} hidden={hidden} />,
+                }))}
+              />
+            </>
+          )}
           <p className="weekly__note">
             Citas: {earnings.withPayment} con pago registrado y {earnings.unpaid} sin pago registrado.
           </p>
@@ -373,13 +381,15 @@ export default function WeeklySummary({ onSessionExpired }) {
   }, [])
   // El resultado lleva el id de lo que se pidió: si no coincide con la
   // petición actual, se está cargando (así una respuesta vieja nunca se muestra).
-  const [result, setResult] = useState({ id: -1, data: null, error: '' })
+  const [result, setResult] = useState({ id: -1, version: -1, data: null, error: '' })
+  // Desbloquear o bloquear vuelve a pedir la semana.
+  const { version } = useMontos()
   const expiredRef = useRef(onSessionExpired)
   useEffect(() => {
     expiredRef.current = onSessionExpired
   })
 
-  const isLoading = result.id !== request.id
+  const isLoading = result.id !== request.id || result.version !== version
   const loaded = !isLoading && result.data ? result.data : null
   const isCurrentView = request.week === null || Boolean(loaded?.week.inProgress)
 
@@ -389,7 +399,7 @@ export default function WeeklySummary({ onSessionExpired }) {
       (data) => {
         if (controller.signal.aborted) return
         setNav({ previous: data.week.previous, next: data.week.next })
-        setResult({ id: request.id, data, error: '' })
+        setResult({ id: request.id, version, data, error: '' })
       },
       (error) => {
         if (controller.signal.aborted) return
@@ -399,6 +409,7 @@ export default function WeeklySummary({ onSessionExpired }) {
         }
         setResult({
           id: request.id,
+          version,
           data: null,
           error:
             error instanceof WeeklySummaryError
@@ -408,7 +419,7 @@ export default function WeeklySummary({ onSessionExpired }) {
       },
     )
     return () => controller.abort()
-  }, [request])
+  }, [request, version])
 
   const goTo = (week) => setRequest((current) => ({ week, id: current.id + 1 }))
   // Con aria-disabled el foco no se pierde al llegar al límite.

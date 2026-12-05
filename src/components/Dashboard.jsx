@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarPlus, ChevronDown, Home, LogOut, Trash2, UserPlus, X } from 'lucide-react'
 import ClinicalRecordModal from './ClinicalRecordModal'
 import DailyAgenda from './DailyAgenda'
+import Protegido from './Desbloqueo'
 import { StatusControl } from './StatusBadge'
 import ClosedDaysPanel from './ClosedDaysPanel'
 import EarningsCard from './EarningsCard'
@@ -25,6 +26,7 @@ import { collectMessages, readJson } from '../utils/blocks'
 import { clinicNow, formatDateString } from '../utils/clinicDate'
 import { normalizeDocumentSearch } from '../utils/documentValidation'
 import { panelViewFromSearch } from '../utils/panelRoutes'
+import { leerRespaldo } from '../utils/respaldo'
 import './Dashboard.css'
 
 // Vales de regalo: se descargan solo al abrir la pestaña.
@@ -197,6 +199,8 @@ function Dashboard() {
   // no-show menu once its appointment has started.
   const now = useClinicClock()
   const [isDownloading, setIsDownloading] = useState(false)
+  // El respaldo respondió que los montos están protegidos: se pide la clave.
+  const [isBackupLocked, setIsBackupLocked] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [view, setView] = useState('upcoming')
   const [pastMonthsShown, setPastMonthsShown] = useState(PAST_MONTHS_STEP)
@@ -472,6 +476,7 @@ function Dashboard() {
   // Fetches the CSV with the JWT (a plain <a href> can't send it) and triggers
   // the download through a temporary object URL.
   const downloadBackup = async () => {
+    setIsBackupLocked(false)
     setIsDownloading(true)
     try {
       const response = await authFetch(BACKUP_URL)
@@ -481,13 +486,18 @@ function Dashboard() {
         return
       }
 
-      if (!response.ok) {
-        window.alert(`No se pudo descargar el respaldo (error ${response.status}).`)
+      const result = await leerRespaldo(response)
+      if (result.tipo === 'bloqueado') {
+        setIsBackupLocked(true)
+        return
+      }
+      if (result.tipo === 'error') {
+        window.alert(result.message)
         return
       }
 
       // Re-wrap the bytes with the Excel MIME type so the browser saves an .xlsx.
-      const blob = new Blob([await response.arrayBuffer()], { type: XLSX_MIME })
+      const blob = new Blob([result.bytes], { type: XLSX_MIME })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -911,6 +921,18 @@ function Dashboard() {
                 {isDownloading ? 'Descargando...' : 'Descargar Respaldo Excel'}
               </button>
             </div>
+            {isBackupLocked && (
+              <div className="dashboard__backup-lock">
+                <Protegido
+                  texto="El respaldo incluye montos. Desbloquea para descargarlo."
+                  abierto
+                  onDesbloqueado={downloadBackup}
+                />
+                <button type="button" className="dashboard__more" onClick={() => setIsBackupLocked(false)}>
+                  Cancelar
+                </button>
+              </div>
+            )}
             {appointments.length === 0 ? (
               <p className="dashboard__message">No hay citas registradas.</p>
             ) : (

@@ -217,6 +217,8 @@ export function normalizeWeeklySummary(raw) {
       undocumentedAppointments: count(patients.sin_identificar),
     },
     earnings: {
+      // El backend no entregó los montos: solo hay conteos de citas.
+      locked: raw.montos_bloqueados === true,
       total: count(income.total),
       withPayment: count(income.citas_con_pago),
       unpaid: count(income.citas_sin_pago),

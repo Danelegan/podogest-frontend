@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Gift, Plus, Search } from 'lucide-react'
+import useMontos from '../../hooks/useMontos'
+import Protegido from '../Desbloqueo'
 import EmitirDialog from './EmitirDialog'
 import ValeActionDialog from './ValeActionDialog'
 import ValeDetailDialog from './ValeDetailDialog'
@@ -61,7 +63,11 @@ function ValeCard({ vale, onOpen }) {
 // Pestaña "Vales" del panel: lista, búsqueda, emisión y detalle de vales de regalo.
 function ValesPanel({ onSessionExpired }) {
   const [vales, setVales] = useState([])
-  const [loadState, setLoadState] = useState('loading') // loading | ready | error | disabled
+  const [state, setLoadState] = useState('loading') // loading | ready | error | disabled | locked
+  // La lista vale solo para el estado de bloqueo en que se pidió.
+  const { version: lockVersion } = useMontos()
+  const [loadedVersion, setLoadedVersion] = useState(-1)
+  const loadState = state === 'disabled' || loadedVersion === lockVersion ? state : 'loading'
   const [loadError, setLoadError] = useState('')
   const [truncated, setTruncated] = useState(false)
   const [reloadCount, setReloadCount] = useState(0)
@@ -82,7 +88,8 @@ function ValesPanel({ onSessionExpired }) {
     const controller = new AbortController()
     ;(async () => {
       const response = await valesRequest('', { signal: controller.signal })
-      if (response.aborted) return
+      if (response.aborted || controller.signal.aborted) return
+      setLoadedVersion(lockVersion)
       if (response.ok && Array.isArray(response.data)) {
         setVales(response.data.map(masked))
         setTruncated(response.data.length >= LIST_LIMIT)
@@ -95,11 +102,18 @@ function ValesPanel({ onSessionExpired }) {
         setLoadState('disabled')
         return
       }
+      if (problem.kind === 'locked') {
+        // El detalle muestra montos: se cierra. Una acción o una emisión
+        // abiertas se mantienen para no perder lo escrito ni los códigos.
+        setDetailId(null)
+        setLoadState('locked')
+        return
+      }
       setLoadError(problem.message)
       setLoadState('error')
     })()
     return () => controller.abort()
-  }, [reloadCount])
+  }, [reloadCount, lockVersion])
 
   const reload = () => {
     setLoadState('loading')
@@ -239,6 +253,8 @@ function ValesPanel({ onSessionExpired }) {
           Cargando vales…
         </p>
       )}
+
+      {loadState === 'locked' && <Protegido texto="Los vales están protegidos" abierto />}
 
       {loadState === 'error' && (
         <div className="vales__empty">

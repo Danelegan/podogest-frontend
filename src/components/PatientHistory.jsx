@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ChevronDown, History, RotateCcw } from 'lucide-react'
 import { formatDashDate } from '../utils/clinicDate'
 import { PODOGRAM_MAPS } from '../utils/podogram'
+import Protegido from './Desbloqueo'
 import './PatientHistory.css'
 
 const DIAGNOSIS_PREVIEW = 90
@@ -23,6 +24,7 @@ const shortDiagnosis = (text) => {
 
 const paidLabel = (ficha) => {
   if (ficha.sin_cobro) return 'Sin cobro'
+  if (ficha.montos_bloqueados) return 'Cobro protegido'
   return Number(ficha.total_pagado) > 0 ? formatClp(ficha.total_pagado) : 'Sin pagos registrados'
 }
 
@@ -65,6 +67,8 @@ function FichaDetail({ ficha, medioLabel }) {
           <dd>
             {ficha.sin_cobro ? (
               'Atención sin cobro'
+            ) : ficha.montos_bloqueados ? (
+              <Protegido />
             ) : pagos.length ? (
               <ul className="patient-history__payments">
                 {pagos.map((pago, index) => (
