@@ -85,11 +85,23 @@ const isOccupied = (appointments, time) =>
       Math.abs(toMinutes(appointment.appointment_time) - toMinutes(time)) < SLOT_MINUTES,
   )
 
+// Un bloqueo ocupa la franja si se solapan de verdad (tocarse en un extremo no
+// cuenta). Sin hora de término válida, dura SLOT_MINUTES.
+const isBlocked = (blocks, time) => {
+  const slotStart = toMinutes(time)
+  return blocks.some((block) => {
+    const start = toMinutes(block.time)
+    const parsedEnd = toMinutes(block.endTime)
+    const end = parsedEnd > start ? parsedEnd : start + SLOT_MINUTES
+    return slotStart < end && slotStart + SLOT_MINUTES > start
+  })
+}
+
 const KIND_ORDER = { appointment: 0, block: 1, free: 2 }
 
 // Línea de tiempo del día, ordenada por hora:
 // - cada cita, como tarjeta (también las que están fuera de la grilla);
-// - cada bloqueo, salvo que una cita ocupe esa franja (se muestra solo la cita);
+// - cada bloqueo, aunque se cruce con una cita: así siempre se puede liberar;
 // - cada franja de la grilla libre y no terminada ("Libre"), si includeFree.
 export function buildTimeline({ date, appointments, blocks, now, includeFree }) {
   const items = appointments.map((appointment) => ({
@@ -100,7 +112,6 @@ export function buildTimeline({ date, appointments, blocks, now, includeFree }) 
   }))
 
   for (const block of blocks) {
-    if (isOccupied(appointments, block.time)) continue
     items.push({
       kind: 'block',
       key: `block-${block.id}`,
@@ -114,7 +125,7 @@ export function buildTimeline({ date, appointments, blocks, now, includeFree }) 
   if (includeFree) {
     for (const time of slotsForDate(date)) {
       if (isOccupied(appointments, time)) continue
-      if (blocks.some((block) => block.time === time)) continue
+      if (isBlocked(blocks, time)) continue
       if (isSlotEnded(date, time, now)) continue
       items.push({ kind: 'free', key: `free-${time}`, time, minutes: toMinutes(time) })
     }
