@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Navbar from './Navbar'
 import HeroSection from './HeroSection'
+import DiagnosisSection from './DiagnosisSection'
 import ServicesSection from './ServicesSection'
 import AboutSection from './AboutSection'
 import BookingModal from './BookingModal'
@@ -54,6 +55,7 @@ function LandingPage({ openBookingOnLoad = false }) {
         onRequestService={requestService}
         titleRef={heroTitleRef}
       />
+      <DiagnosisSection onRequestService={requestService} />
       <ServicesSection onRequestService={requestService} />
       <AboutSection onOpenBooking={openBookingModal} />
       <BookingModal

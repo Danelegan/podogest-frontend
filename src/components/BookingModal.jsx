@@ -4,6 +4,12 @@ import { DEFAULT_DOCUMENT_TYPE, validateDocument } from '../utils/documentValida
 import { servicesData, specialtiesData } from '../data/services'
 import API_BASE_URL from '../config/api'
 import { CLINIC_ADDRESS, CLINIC_MAPS_URL } from '../config/clinic'
+import {
+  DIAGNOSIS_DURATION,
+  DIAGNOSIS_LABEL,
+  DIAGNOSIS_SERVICE,
+  DIAGNOSIS_TERMS,
+} from '../config/diagnosis'
 import DocumentField from './DocumentField'
 import { MonthCalendar, TimeSlotGrid } from './SlotPicker'
 import { clinicNow } from '../utils/clinicDate'
@@ -22,9 +28,9 @@ import './BookingModal.css'
 const MONTHS_AHEAD = 2
 
 const SERVICE_OPTIONS = [
+  DIAGNOSIS_SERVICE,
   ...servicesData.map((service) => service.title),
   ...specialtiesData.map((service) => service.title),
-  'Evaluación General',
 ]
 
 const API_URL = `${API_BASE_URL}/api/appointments/`
@@ -392,6 +398,8 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
     if (isConfirmed) handleReset()
   }
 
+  const isDiagnosis = formData.motivo === DIAGNOSIS_SERVICE
+
   if (!isOpen) return null
 
   return (
@@ -438,7 +446,7 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
             <h3 className="booking-modal__info-title">Consulta podológica</h3>
             <ul className="booking-modal__info-meta">
               <li>
-                <Clock size={16} strokeWidth={1.5} aria-hidden="true" /> Duración: 40 min
+                <Clock size={16} strokeWidth={1.5} aria-hidden="true" /> Duración: {isDiagnosis ? DIAGNOSIS_DURATION : '40 min'}
               </li>
               <li>
                 <MapPin size={16} strokeWidth={1.5} aria-hidden="true" /> Atención presencial
@@ -660,11 +668,13 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
                     </option>
                     {SERVICE_OPTIONS.map((service) => (
                       <option key={service} value={service}>
-                        {service}
+                        {service === DIAGNOSIS_SERVICE ? DIAGNOSIS_LABEL : service}
                       </option>
                     ))}
                   </select>
                 </BookingField>
+
+                {isDiagnosis && <p className="booking-modal__note">{DIAGNOSIS_TERMS}</p>}
 
                 {errorMessage && (
                   <p className="booking-modal__error" role="alert">
