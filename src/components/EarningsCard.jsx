@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
-import { Eye, EyeOff, RefreshCw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Eye, EyeOff, Lock, RefreshCw } from 'lucide-react'
 import API_BASE_URL from '../config/api'
+import useMontos from '../hooks/useMontos'
 import { authFetch } from '../utils/auth'
+import { bloquear } from '../utils/montosStore'
+import Protegido from './Desbloqueo'
 import './EarningsCard.css'
 
 const SUMMARY_URL = `${API_BASE_URL}/api/pagos/resumen/`
@@ -91,7 +94,14 @@ function Amount({ value, hidden }) {
 // refreshKey changes (a record saved, a control booked or cancelled...).
 function EarningsCard({ refreshKey = 0 }) {
   const [period, setPeriod] = useState('hoy')
-  const [summary, setSummary] = useState(null)
+  const montos = useMontos()
+  // Lo cargado vale solo para el estado de bloqueo en que se pidió: al
+  // desbloquear o bloquear, las cifras anteriores dejan de mostrarse al momento.
+  const [loaded, setLoaded] = useState({ version: -1, summary: null, locked: false })
+  const isCurrent = loaded.version === montos.version
+  const summary = isCurrent ? loaded.summary : null
+  const isLocked = isCurrent && loaded.locked
+  const titleRef = useRef(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
   const [isHidden, setIsHidden] = useState(readHidden)
@@ -101,6 +111,7 @@ function EarningsCard({ refreshKey = 0 }) {
   useEffect(() => {
     // Only the latest request counts: a new one aborts the previous.
     const controller = new AbortController()
+    const version = montos.version
 
     const load = async () => {
       setIsLoading(true)
@@ -111,6 +122,15 @@ function EarningsCard({ refreshKey = 0 }) {
           setErrorMessage('Tu sesión expiró. Vuelve a iniciar sesión para ver las ganancias.')
           return
         }
+        if (response.status === 403) {
+          const body = await response.json().catch(() => null)
+          if (controller.signal.aborted) return
+          if (body?.code === 'montos_bloqueados') {
+            setLoaded({ version, summary: null, locked: true })
+            setErrorMessage('')
+            return
+          }
+        }
         if (!response.ok) {
           setErrorMessage(`No pudimos cargar las ganancias (error ${response.status}).`)
           return
@@ -120,7 +140,8 @@ function EarningsCard({ refreshKey = 0 }) {
           setErrorMessage('No pudimos leer las ganancias. Inténtalo de nuevo.')
           return
         }
-        setSummary(data)
+        if (controller.signal.aborted) return
+        setLoaded({ version, summary: data, locked: false })
         setErrorMessage('')
       } catch {
         if (controller.signal.aborted) return
@@ -132,7 +153,7 @@ function EarningsCard({ refreshKey = 0 }) {
 
     load()
     return () => controller.abort()
-  }, [refreshKey, reloadCount])
+  }, [refreshKey, reloadCount, montos.version])
 
   const toggleHidden = () => {
     const next = !isHidden
@@ -152,7 +173,7 @@ function EarningsCard({ refreshKey = 0 }) {
   return (
     <section className="earnings" aria-labelledby="earnings-title" aria-busy={isLoading}>
       <header className="earnings__header">
-        <h2 id="earnings-title" className="earnings__title">
+        <h2 id="earnings-title" ref={titleRef} tabIndex={-1} className="earnings__title">
           Ganancias
         </h2>
         <div className="earnings__tools">
@@ -184,6 +205,20 @@ function EarningsCard({ refreshKey = 0 }) {
             />
             Actualizar
           </button>
+          {montos.desbloqueado && (
+            <button
+              type="button"
+              className="earnings__tool"
+              onClick={() => {
+                // El botón desaparece: el foco queda en la tarjeta.
+                titleRef.current?.focus()
+                bloquear()
+              }}
+            >
+              <Lock size={18} strokeWidth={2} aria-hidden="true" />
+              Bloquear
+            </button>
+          )}
         </div>
       </header>
 
@@ -207,7 +242,13 @@ function EarningsCard({ refreshKey = 0 }) {
         {errorMessage && <p className="earnings__error">{errorMessage}</p>}
       </div>
 
-      {!summary ? (
+      {isLocked ? (
+        <Protegido
+          texto="Las ganancias están protegidas"
+          abierto
+          onDesbloqueado={() => titleRef.current?.focus()}
+        />
+      ) : !summary ? (
         isLoading && (
           <p className="earnings__message" role="status">
             Cargando ganancias…

@@ -1,4 +1,5 @@
 import API_BASE_URL from '../config/api'
+import { bloquear, bloquearSiEs, tokenMontos } from './montosStore'
 import { beginRequest } from './pendingRequests'
 
 const REFRESH_URL = `${API_BASE_URL}/api/token/refresh/`
@@ -21,6 +22,8 @@ export function saveTokens(access, refresh) {
 }
 
 export function clearTokens() {
+  // Sin sesión no quedan montos desbloqueados.
+  bloquear()
   localStorage.removeItem(ACCESS_KEY)
   localStorage.removeItem(REFRESH_KEY)
 }
@@ -124,11 +127,23 @@ export function refreshAccessToken(failedAccess) {
 // sending. A 401 coming back from authFetch (real, or made up when nothing was
 // sent) means the session expired.
 async function sendAuthenticated(url, options) {
-  const send = (token) =>
-    fetch(url, {
+  const send = async (token) => {
+    // Solo viaja al backend, y se lee en cada envío: puede haber vencido.
+    const montos = url.startsWith(API_BASE_URL) ? tokenMontos() : null
+    const response = await fetch(url, {
       ...options,
-      headers: { ...options.headers, Authorization: `Bearer ${token}` },
+      headers: {
+        ...options.headers,
+        Authorization: `Bearer ${token}`,
+        ...(montos ? { 'X-Montos': montos } : {}),
+      },
     })
+    if (montos && response.status === 403) {
+      const data = await response.clone().json().catch(() => null)
+      if (data?.code === 'montos_bloqueados') bloquearSiEs(montos)
+    }
+    return response
+  }
 
   const token = getAccessToken()
   // Without an access token, skip the request bound to fail and renew first;
@@ -160,6 +175,7 @@ export async function authFetch(url, options = {}) {
 // Revokes the refresh token on the backend, then removes both tokens. If the
 // backend can't be reached in time, the tokens are removed anyway.
 export async function logout() {
+  bloquear()
   const refresh = localStorage.getItem(REFRESH_KEY)
   const timeout = new AbortController()
   const timeoutId = setTimeout(() => timeout.abort(), LOGOUT_TIMEOUT_MS)
@@ -176,4 +192,11 @@ export async function logout() {
     if (current && current !== refresh) revokeRefresh(current)
     clearTokens()
   }
+}
+
+// Sesión cerrada en otra pestaña: esta tampoco conserva los montos.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === null || (event.key === ACCESS_KEY && !event.newValue)) bloquear()
+  })
 }

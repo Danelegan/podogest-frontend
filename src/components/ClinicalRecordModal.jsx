@@ -20,9 +20,13 @@ import {
   X,
 } from 'lucide-react'
 import API_BASE_URL from '../config/api'
+import useMontos from '../hooks/useMontos'
 import { authFetch, SESSION_EXPIRED_UNSAVED_MESSAGE } from '../utils/auth'
+import { campoPagos, esLineaDePrecio, fusionarCobros, sinLineasDePrecio } from '../utils/fichaCobros'
+import { bloquearSiEs, tokenMontos } from '../utils/montosStore'
 import { parseObservations, PODOGRAM_MAPS } from '../utils/podogram'
 import { clinicDateOf, clinicNow, formatDashDate, formatDateString } from '../utils/clinicDate'
+import Protegido from './Desbloqueo'
 import FotosFicha from './FotosFicha'
 import NextControlSection from './NextControlSection'
 import PatientHistory from './PatientHistory'
@@ -106,7 +110,8 @@ const EMPTY_FORM = {
   receta: [],
   recetaOtro: '',
   indicaciones: '',
-  // Rows of { id, medio, monto }; the form always shows at least one.
+  // Rows of { id, medio, monto }; the form always shows at least one. null
+  // when the backend did not give them (protected amounts).
   pagos: [],
   // "Atención sin cobro": no payments, and it doesn't count in the earnings.
   sinCobro: false,
@@ -118,7 +123,7 @@ const newPaymentRow = (medio = '', monto = '') => {
   return { id: nextPaymentId, medio, monto }
 }
 // A row with neither medio nor monto is not sent and is not a change.
-const filledPayments = (rows) => rows.filter((row) => row.medio || row.monto)
+const filledPayments = (rows) => (rows ?? []).filter((row) => row.medio || row.monto)
 
 // Payment limits. The backend sends them in opciones/ (`pagos_maximo`,
 // `pagos_maximo_por_medio`); these apply when a value is missing. 1 per medio is
@@ -129,7 +134,7 @@ const limitOrDefault = (value, fallback) => (Number.isInteger(value) && value >=
 const timesLabel = (count) => (count === 1 ? 'vez' : 'veces')
 // { efectivo: 1, debito: 2 }: how many rows use each medio (empty ones don't count).
 const countMedios = (rows) =>
-  rows.reduce((counts, row) => (row.medio ? { ...counts, [row.medio]: (counts[row.medio] ?? 0) + 1 } : counts), {})
+  (rows ?? []).reduce((counts, row) => (row.medio ? { ...counts, [row.medio]: (counts[row.medio] ?? 0) + 1 } : counts), {})
 
 // Contact fields: own backend fields in Ficha 2.0 (form field -> API field).
 const CONTACT_FIELDS = {
@@ -305,7 +310,9 @@ const paymentKey = (row, field) => `pago-${row.id}-${field}`
 // Wide limits: they catch typos (1170 instead of 117), never a rare but real
 // reading. Keys follow the on-screen order, so the first one gets the focus.
 // `limits` come from opciones/ and `day` is the appointment's date.
-function validateForm(form, { day, limits }) {
+// `sinCobros`: the payments were not loaded (protected), so no price may be
+// typed either.
+function validateForm(form, { day, limits, sinCobros = false }) {
   const errors = {}
   const inRange = (value, min, max) =>
     /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max
@@ -365,13 +372,20 @@ function validateForm(form, { day, limits }) {
       '(la anestesia va en su propio campo). Cambia los dos puntos por un guion, por ejemplo.'
   }
 
+  if (sinCobros && !reserved && form.tratamiento.split('\n').some(esLineaDePrecio)) {
+    errors.tratamiento =
+      'No se pueden escribir precios mientras los cobros están protegidos. ' +
+      'Quita esa línea o desbloquea los cobros.'
+  }
+
   if (form.receta.includes(RECETA_OTRO) && !form.recetaOtro.trim()) {
     errors.recetaOtro = 'Escribe el otro medicamento recetado.'
   }
 
   const maxAmount = limits?.pago_monto_maximo
   // "Sin cobro" hides the rows: they are not sent, so they are not checked.
-  ;(form.sinCobro ? [] : filledPayments(form.pagos)).forEach((row) => {
+  const checkedRows = form.sinCobro || sinCobros ? [] : filledPayments(form.pagos)
+  checkedRows.forEach((row) => {
     if (!row.medio) errors[paymentKey(row, 'medio')] = 'Indica el medio de pago.'
     if (!row.monto) {
       errors[paymentKey(row, 'monto')] = 'Indica el monto del pago.'
@@ -385,7 +399,7 @@ function validateForm(form, { day, limits }) {
   // (a row left over from a stale list). The error goes on the extra row.
   const maxPerMedio = limitOrDefault(limits?.pagos_maximo_por_medio, PAGOS_POR_MEDIO_PREDETERMINADO)
   const seen = {}
-  ;(form.sinCobro ? [] : filledPayments(form.pagos)).forEach((row) => {
+  checkedRows.forEach((row) => {
     if (!row.medio) return
     seen[row.medio] = (seen[row.medio] ?? 0) + 1
     const key = paymentKey(row, 'medio')
@@ -428,7 +442,7 @@ const fieldInputId = (key) => FIELD_INPUT_IDS[key] ?? `clinical-${key}`
 function orderErrorKeys(keys, rows) {
   const order = Object.keys(FIELD_INPUT_IDS).flatMap((key) =>
     key === 'pagos'
-      ? [key, ...rows.flatMap((row) => [paymentKey(row, 'medio'), paymentKey(row, 'monto')])]
+      ? [key, ...(rows ?? []).flatMap((row) => [paymentKey(row, 'medio'), paymentKey(row, 'monto')])]
       : [key],
   )
   return [...order.filter((key) => keys.includes(key)), ...keys.filter((key) => !order.includes(key))]
@@ -520,6 +534,17 @@ function parseSaveErrors(body, sentRows) {
 }
 
 const FIELDS_ERROR_MESSAGE = 'Revisa los campos marcados antes de guardar.'
+const LOCKED_SAVE_MESSAGE = 'Se bloqueó por seguridad. Desbloquea para guardar los cobros.'
+const UNLOCKED_RETRY_MESSAGE = 'Desbloqueado. Presiona Guardar para reintentar.'
+const LOAD_PAYMENTS_ERROR = 'No pudimos cargar los cobros'
+
+// State of the record's payments:
+//  'abierto'    loaded (or the backend never said they are protected)
+//  'protegido'  the backend said so: not loaded, never sent
+//  'pendiente'  new record, still waiting for the backend to say
+// `conToken`: they came with an unlock token, so they are hidden again (not
+// lost) once it is gone.
+const OPEN_PAYMENTS = { estado: 'abierto', conToken: false }
 
 const LIST_FIELDS = { problemas: PROBLEMS, consume: CONSUMES, familiares: FAMILY_HISTORY }
 
@@ -582,6 +607,8 @@ const paymentsKey = (rows) =>
     .sort()
     .join('|')
 
+const sameField = (a, b, field) => isSameForm(a, b, [field])
+
 // The only fields a follow-up record ("seguimiento") shows and sends. The
 // anesthesia line lives in tratamiento_realizado and is kept as it is.
 const FOLLOW_UP_FIELDS = ['diagnostico', 'tratamiento', 'anestesia', 'pagos', 'sinCobro']
@@ -638,6 +665,95 @@ const saveErrorMessage = (status, messages = []) =>
   messages.length
     ? `No pudimos guardar la ficha: ${messages.join(' ')}`
     : `No pudimos guardar la ficha (error ${status}). Inténtalo de nuevo.`
+
+// A record from the backend -> the form and what is kept apart from it.
+// `empty`: the form of a new record (contact data of the appointment).
+function readRecord(record, empty) {
+  // A record the backend could not convert still has the contact, the birth
+  // date and the drawing inside its texts: read it the old way.
+  const pending = record.migracion_pendiente ?? ''
+  const medical = parseLines(
+    record.antecedentes_medicos,
+    pending ? LEGACY_MEDICAL_KEYS : MEDICAL_KEYS,
+  )
+  const symptoms = parseLines(record.sintomas, SYMPTOM_KEYS)
+  const { treatment, freeText } = parseTreatment(record.tratamiento_realizado)
+  const { observations, drawing, version } = pending
+    ? parseObservations(record.observaciones)
+    : {
+      observations: record.observaciones ?? '',
+      drawing: record.podograma ?? '',
+      version: record.podograma ? (record.podograma_version === 'legacy' ? 'legacy' : 'v2') : 'v2',
+    }
+  const own = pending
+    ? {
+      nombre: medical.values.nombre ?? '',
+      telefono: medical.values.telefono ?? '',
+      email: medical.values.email ?? '',
+      direccion: medical.values.direccion ?? '',
+      nacimiento: medical.values.nacimiento ?? '',
+    }
+    : {
+      ...Object.fromEntries(
+        Object.entries(CONTACT_FIELDS).map(([field, api]) => [field, record[api] ?? '']),
+      ),
+      nacimiento: record.fecha_nacimiento ?? '',
+    }
+  const receta = Array.isArray(record.receta_medicamentos) ? record.receta_medicamentos : []
+  // Never an empty list by default: without the field they were not loaded.
+  const hasPayments = record.montos_bloqueados !== true && Array.isArray(record.pagos)
+  const rows = (hasPayments ? record.pagos : []).map((pago) =>
+    newPaymentRow(pago.medio ?? '', pago.monto != null ? String(pago.monto) : ''),
+  )
+  const priceLine = treatment.keptLines.find((line) => line.startsWith(LEGACY_PRICE_PREFIX))
+  const priceText = priceLine?.slice(LEGACY_PRICE_PREFIX.length).trim() ?? ''
+
+  const values = fromStoredValues({ ...medical.values, ...symptoms.values })
+  // Empty contact fields keep the appointment's data, as on a new record.
+  const contact = Object.fromEntries(
+    Object.entries(own).map(([field, value]) => [field, value || empty[field]]),
+  )
+  // A record without charge has no payments; its rows stay hidden anyway.
+  const shownRows = rows.length && record.sin_cobro !== true ? rows : empty.pagos
+  const form = {
+    ...empty,
+    ...values,
+    ...contact,
+    observaciones: observations,
+    anestesia: treatment.anesthesia,
+    diagnostico: record.diagnostico ?? '',
+    tratamiento: freeText,
+    edad: record.edad != null ? String(record.edad) : '',
+    receta,
+    recetaOtro: record.receta_otro ?? '',
+    indicaciones: record.receta_indicaciones ?? '',
+    pagos: hasPayments ? shownRows : null,
+    sinCobro: record.sin_cobro === true,
+  }
+  return {
+    form,
+    hasPayments,
+    paymentRows: rows,
+    pending,
+    drawing,
+    version,
+    legacyPrice: /^\d+$/.test(priceText) ? formatClp(priceText) : priceText,
+    rest: { medical: medical.rest, symptoms: symptoms.rest, treatment },
+  }
+}
+
+// Saved codes that opciones/ no longer lists (null before opciones/ loads).
+function unknownCodes(receta, rows) {
+  if (!cachedOptions) return null
+  const knownRecetas = cachedOptions.receta_medicamentos.map((option) => option.codigo)
+  const knownMedios = cachedOptions.medios_pago.map((option) => option.codigo)
+  return {
+    receta: receta.filter((code) => !knownRecetas.includes(code)),
+    medios: [...new Set(rows.map((row) => row.medio))].filter(
+      (code) => code && !knownMedios.includes(code),
+    ),
+  }
+}
 
 const readJson = async (response) => {
   try {
@@ -856,6 +972,19 @@ function ClinicalRecordModal({
   const [history, setHistory] = useState({ appointmentId: null, attempt: 0, status: 'loading' })
   const [historyAttempt, setHistoryAttempt] = useState(0)
   const [copyMessage, setCopyMessage] = useState('')
+  const montos = useMontos()
+  // See OPEN_PAYMENTS.
+  const [cobros, setCobros] = useState(OPEN_PAYMENTS)
+  // Why the payments could not be loaded after unlocking, for `version`.
+  const [cobrosError, setCobrosError] = useState({ version: -1, message: '' })
+  const [cobrosAttempt, setCobrosAttempt] = useState(0)
+  // A save was stopped because the unlock was gone.
+  const [isLockedSave, setIsLockedSave] = useState(false)
+  const isProtected = cobros.estado === 'protegido'
+  const isHidden = cobros.estado === 'abierto' && cobros.conToken && !montos.desbloqueado
+  const hasNoPayments = cobros.estado !== 'abierto'
+  const paymentsError = cobrosError.version === montos.version ? cobrosError.message : ''
+  const isLoadingPayments = isProtected && montos.desbloqueado && !paymentsError
   const canvasRef = useRef(null)
   const isDrawingRef = useRef(false)
   const hasInkRef = useRef(false)
@@ -873,6 +1002,7 @@ function ClinicalRecordModal({
     requestClose: () => {},
     hasUnsavedChanges: () => false,
     sessionExpired: () => {},
+    mergePayments: () => {},
   })
   // Unsaved-changes tracking: the form as last loaded/saved, and a counter of
   // podogram edits (the canvas is not React state).
@@ -899,7 +1029,7 @@ function ClinicalRecordModal({
 
   // Age is counted on the appointment's day, as the backend does.
   const appointmentDay = appointment?.appointment_date || clinicNow().date
-  const validationContext = { day: appointmentDay, limits: options }
+  const validationContext = { day: appointmentDay, limits: options, sinCobros: hasNoPayments }
   const migrationBlock = migrationBlockMessage(migrationPending)
 
   useEffect(() => {
@@ -946,10 +1076,19 @@ function ClinicalRecordModal({
       setIsRecordBlank(true)
       setView(mode)
       setCopyMessage('')
+      setCobros(OPEN_PAYMENTS)
+      setCobrosError({ version: -1, message: '' })
+      setIsLockedSave(false)
       // Reopening the same appointment must not show the previous answer.
       setHistory({ appointmentId: null, attempt: 0, status: 'loading' })
       loadedDrawingRef.current = { drawing: '', version: 'v2', drawEdits: drawEditsRef.current }
       setForm(emptyForm())
+      const hadToken = tokenMontos() != null
+      // Without a record the answer says nothing about the amounts: historial/
+      // does, unless there is a token.
+      const newRecordPayments = hadToken
+        ? { estado: 'abierto', conToken: true }
+        : { estado: 'pendiente', conToken: false }
 
       try {
         const loadOptions = async () => {
@@ -983,6 +1122,7 @@ function ClinicalRecordModal({
           }
         }
         if (!response.ok) {
+          setCobros(newRecordPayments)
           setErrorMessage(`No pudimos cargar la ficha (error ${response.status}).`)
           return
         }
@@ -994,104 +1134,40 @@ function ClinicalRecordModal({
           // Records came back, but none for this appointment: show nothing and
           // block saving. An empty list just means "no record yet" (next save POSTs).
           if (records.length) setHasForeignRecord(true)
+          else setCobros(newRecordPayments)
           return
         }
 
-        // A record the backend could not convert still has the contact, the
-        // birth date and the drawing inside its texts: read it the old way.
-        const pending = record.migracion_pendiente ?? ''
-        const medical = parseLines(
-          record.antecedentes_medicos,
-          pending ? LEGACY_MEDICAL_KEYS : MEDICAL_KEYS,
-        )
-        const symptoms = parseLines(record.sintomas, SYMPTOM_KEYS)
-        const { treatment, freeText } = parseTreatment(record.tratamiento_realizado)
-        const { observations, drawing, version } = pending
-          ? parseObservations(record.observaciones)
-          : {
-            observations: record.observaciones ?? '',
-            drawing: record.podograma ?? '',
-            version: record.podograma ? (record.podograma_version === 'legacy' ? 'legacy' : 'v2') : 'v2',
-          }
-        const own = pending
-          ? {
-            nombre: medical.values.nombre ?? '',
-            telefono: medical.values.telefono ?? '',
-            email: medical.values.email ?? '',
-            direccion: medical.values.direccion ?? '',
-            nacimiento: medical.values.nacimiento ?? '',
-          }
-          : {
-            ...Object.fromEntries(
-              Object.entries(CONTACT_FIELDS).map(([field, api]) => [field, record[api] ?? '']),
-            ),
-            nacimiento: record.fecha_nacimiento ?? '',
-          }
-        const receta = Array.isArray(record.receta_medicamentos) ? record.receta_medicamentos : []
-        const pagos = (Array.isArray(record.pagos) ? record.pagos : []).map((pago) =>
-          newPaymentRow(pago.medio ?? '', pago.monto != null ? String(pago.monto) : ''),
-        )
-        const priceLine = treatment.keptLines.find((line) => line.startsWith(LEGACY_PRICE_PREFIX))
-        const priceText = priceLine?.slice(LEGACY_PRICE_PREFIX.length).trim() ?? ''
+        const loaded = readRecord(record, emptyForm())
+        const { pending, drawing, version, rest: kept } = loaded
+        const codes = unknownCodes(loaded.form.receta, loaded.paymentRows)
+        if (codes) setExtraCodes(codes)
 
-        const knownOptions = cachedOptions
-        if (knownOptions) {
-          const knownRecetas = knownOptions.receta_medicamentos.map((option) => option.codigo)
-          const knownMedios = knownOptions.medios_pago.map((option) => option.codigo)
-          setExtraCodes({
-            receta: receta.filter((code) => !knownRecetas.includes(code)),
-            medios: [...new Set(pagos.map((row) => row.medio))].filter(
-              (code) => code && !knownMedios.includes(code),
-            ),
-          })
-        }
-
+        setCobros(
+          loaded.hasPayments
+            ? { estado: 'abierto', conToken: hadToken }
+            : { estado: 'protegido', conToken: false },
+        )
         setRecordId(record.id)
         setRecordCreatedAt(record.created_at ?? '')
         setRecordDocument(record.document_display ?? '')
         setProximoControl(record.proximo_control ?? null)
         setMigrationPending(pending)
-        setLegacyPrice(/^\d+$/.test(priceText) ? formatClp(priceText) : priceText)
-        setRest({
-          medical: medical.rest,
-          symptoms: symptoms.rest,
-          treatment,
-        })
+        setLegacyPrice(loaded.legacyPrice)
+        setRest(kept)
         loadedDrawingRef.current = { drawing, version, drawEdits: drawEditsRef.current }
         setSavedDrawing(drawing)
         setMapVersion(version)
-        const prev = emptyForm()
-        const values = fromStoredValues({ ...medical.values, ...symptoms.values })
-        // Empty contact fields keep the appointment's data, as on a new record.
-        const contact = Object.fromEntries(
-          Object.entries(own).map(([field, value]) => [field, value || prev[field]]),
-        )
-        const loadedForm = {
-          ...prev,
-          ...values,
-          ...contact,
-          observaciones: observations,
-          anestesia: treatment.anesthesia,
-          diagnostico: record.diagnostico ?? '',
-          tratamiento: freeText,
-          edad: record.edad != null ? String(record.edad) : '',
-          receta,
-          recetaOtro: record.receta_otro ?? '',
-          indicaciones: record.receta_indicaciones ?? '',
-          // A record without charge has no payments; its rows stay hidden anyway.
-          pagos: pagos.length && record.sin_cobro !== true ? pagos : prev.pagos,
-          sinCobro: record.sin_cobro === true,
-        }
-        setForm(loadedForm)
-        setIsRecordBlank(!hasRecordData(loadedForm) && !drawing)
+        setForm(loaded.form)
+        setIsRecordBlank(!hasRecordData(loaded.form) && !drawing)
         // Data outside diagnosis, treatment and payment (the appointment's own
         // name, phone and email don't count): the full record is the one to show.
         const hasOtherData =
           Boolean(pending) ||
           Boolean(drawing) ||
-          medical.rest.length > 0 ||
-          symptoms.rest.length > 0 ||
-          hasRecordData(loadedForm, FOLLOW_UP_FIELDS)
+          kept.medical.length > 0 ||
+          kept.symptoms.length > 0 ||
+          hasRecordData(loaded.form, FOLLOW_UP_FIELDS)
         if (mode === 'seguimiento' && hasOtherData) setView('completa')
       } catch (error) {
         if (error.name === 'AbortError') return
@@ -1112,7 +1188,14 @@ function ClinicalRecordModal({
     if (!isOpen || isLoading || appointmentId == null) return undefined
 
     const controller = new AbortController()
-    const done = (result) => setHistory({ appointmentId, attempt: historyAttempt, ...result })
+    const done = (result) => {
+      setHistory({ appointmentId, attempt: historyAttempt, version: montos.version, ...result })
+      // A new record learns here whether the amounts are protected.
+      const settled = result.locked
+        ? { estado: 'protegido', conToken: false }
+        : { estado: 'abierto', conToken: result.status === 'ready' && tokenMontos() != null }
+      setCobros((prev) => (prev.estado === 'pendiente' ? settled : prev))
+    }
 
     const loadHistory = async () => {
       try {
@@ -1140,7 +1223,14 @@ function ClinicalRecordModal({
           })
           return
         }
-        done({ status: 'ready', fichas: data.fichas, copiable: data.copiable ?? null })
+        const locked = data.montos_bloqueados === true
+        done({
+          status: 'ready',
+          // Marked on each record too, in case only the root says so.
+          fichas: locked ? data.fichas.map((ficha) => ({ ...ficha, montos_bloqueados: true })) : data.fichas,
+          copiable: data.copiable ?? null,
+          locked,
+        })
       } catch (error) {
         if (error.name === 'AbortError') return
         done({
@@ -1152,7 +1242,46 @@ function ClinicalRecordModal({
 
     loadHistory()
     return () => controller.abort()
-  }, [isOpen, isLoading, appointmentId, historyAttempt])
+  }, [isOpen, isLoading, appointmentId, historyAttempt, montos.version])
+
+  // Unlocked while the record was loaded without its payments: ask for it again
+  // before letting them be edited.
+  useEffect(() => {
+    if (!isOpen || isLoading || !isProtected || !montos.desbloqueado) return undefined
+
+    const controller = new AbortController()
+    const fail = (message) => setCobrosError({ version: montos.version, message })
+
+    const loadPayments = async () => {
+      const token = tokenMontos()
+      try {
+        const response = await authFetch(`${API_URL}?appointment=${appointmentId}`, {
+          headers: JSON_HEADERS,
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(SAVE_TIMEOUT_MS)]),
+        })
+        if (controller.signal.aborted) return
+        if (response.status === 401) {
+          fail(SESSION_EXPIRED_UNSAVED_MESSAGE)
+          latestRef.current.sessionExpired()
+          return
+        }
+        const data = response.ok ? await readJson(response) : null
+        const records = Array.isArray(data) ? data : data?.results
+        if (controller.signal.aborted) return
+        if (!Array.isArray(records)) {
+          fail(`${LOAD_PAYMENTS_ERROR}${response.ok ? '' : ` (error ${response.status})`}.`)
+          return
+        }
+        latestRef.current.mergePayments(records, token, fail)
+      } catch {
+        if (controller.signal.aborted) return
+        fail(`${LOAD_PAYMENTS_ERROR}: no se pudo conectar con el servidor.`)
+      }
+    }
+
+    loadPayments()
+    return () => controller.abort()
+  }, [isOpen, isLoading, isProtected, appointmentId, montos.desbloqueado, montos.version, cobrosAttempt])
 
   // On open: remember who opened the modal ("Ver Ficha"), make the rest of the
   // page inert and focus the title. On close: undo that and hand focus back.
@@ -1304,8 +1433,57 @@ function ClinicalRecordModal({
     onClose()
   }
 
+  // The record asked again after unlocking: only the payments, the price and
+  // the fields left untouched replace what is on screen; what was edited stays.
+  const mergePayments = (records, token, fail) => {
+    const reopen = `${LOAD_PAYMENTS_ERROR}. Cierra y vuelve a abrir la ficha.`
+    const record = records.find((item) => belongsToAppointment(item, appointmentId))
+    if (!record) {
+      if (recordId != null || records.length) {
+        fail(reopen)
+        return
+      }
+      // Still no record: there are no saved payments to bring.
+      setForm((prev) => ({ ...prev, pagos: prev.pagos ?? [newPaymentRow()] }))
+      setCobros({ estado: 'abierto', conToken: true })
+      return
+    }
+    if (record.montos_bloqueados === true) {
+      bloquearSiEs(token)
+      return
+    }
+    const loaded = readRecord(record, emptyForm())
+    if (!loaded.hasPayments) {
+      fail(reopen)
+      return
+    }
+    const base = baselineRef.current.form
+    setForm((actual) => {
+      const merged = fusionarCobros({ base, actual, fresco: loaded.form, sinCambios: sameField })
+      // "Sin cobro" marked while protected: the saved rows stay behind the box.
+      if (merged.sinCobro && !loaded.form.sinCobro && loaded.paymentRows.length) {
+        merged.pagos = loaded.paymentRows
+      }
+      return merged
+    })
+    baselineRef.current = { ...baselineRef.current, form: loaded.form }
+    const codes = unknownCodes(loaded.form.receta, loaded.paymentRows)
+    if (codes) setExtraCodes(codes)
+    if (recordId == null) {
+      setRecordId(record.id)
+      setRecordCreatedAt(record.created_at ?? '')
+      setRecordDocument(record.document_display ?? '')
+      setProximoControl(record.proximo_control ?? null)
+    }
+    setLegacyPrice(loaded.legacyPrice)
+    setRest(loaded.rest)
+    setServerErrors({})
+    if (document.activeElement === document.body) pendingFocusRef.current = FIELD_INPUT_IDS.pagos
+    setCobros({ estado: 'abierto', conToken: true })
+  }
+
   useEffect(() => {
-    latestRef.current = { requestClose, hasUnsavedChanges, sessionExpired: handleSessionExpired }
+    latestRef.current = { requestClose, hasUnsavedChanges, sessionExpired: handleSessionExpired, mergePayments }
   })
 
   // Escape closes; Tab cycles within the dialog.
@@ -1340,7 +1518,7 @@ function ClinicalRecordModal({
   }
 
   const handleSubmit = (event) => {
-    if (hasForeignRecord || migrationBlock || !options) {
+    if (hasForeignRecord || migrationBlock || !options || isLoadingPayments) {
       event.preventDefault()
       return
     }
@@ -1358,6 +1536,8 @@ function ClinicalRecordModal({
       setErrorMessage('')
       setIsSaveBlocked(true)
       setShowErrorSummary(true)
+      // Hidden payments with errors: they can only be fixed after unlocking.
+      if (isHidden && invalid.some((key) => key.startsWith('pago'))) setIsLockedSave(true)
       document.getElementById(fieldInputId(invalid[0]))?.focus()
       return
     }
@@ -1524,6 +1704,12 @@ function ClinicalRecordModal({
     setMapVersion('v2')
   }
 
+  // The unlock field goes away once unlocked: the focus moves on, not to <body>.
+  const focusPayments = () => {
+    pendingFocusRef.current = FIELD_INPUT_IDS.pagos
+  }
+  const focusSave = () => saveButtonRef.current?.focus()
+
   // A backend error goes away once its field is edited.
   const clearServerErrors = (...keys) => {
     setServerErrors((prev) => {
@@ -1621,6 +1807,12 @@ function ClinicalRecordModal({
   // Marking it removes the payments typed (after asking) and hides their rows.
   const handleSinCobroChange = (event) => {
     const { checked } = event.target
+    // Without the payments on screen, only the mark changes.
+    if (hasNoPayments || isHidden) {
+      clearServerErrors('sinCobro')
+      setForm((prev) => ({ ...prev, sinCobro: checked }))
+      return
+    }
     if (
       checked &&
       filledPayments(form.pagos).length > 0 &&
@@ -1673,11 +1865,14 @@ function ClinicalRecordModal({
   }
 
   const handleClear = () => {
+    // Payments that are not on screen are never emptied.
+    const keepPayments = hasNoPayments || isHidden
+    const keptCharge = (prev) => (keepPayments ? { pagos: prev.pagos, sinCobro: prev.sinCobro } : {})
     if (isFollowUp) {
       // Only what this view shows; the rest of the record stays as it is.
       if (
         !window.confirm(
-          '¿Vaciar el seguimiento? Se borrarán diagnóstico, tratamiento y cobro del formulario. ' +
+          `¿Vaciar el seguimiento? Se borrarán diagnóstico, tratamiento${keepPayments ? '' : ' y cobro'} del formulario. ` +
             'La ficha guardada no cambia hasta que presiones Guardar.',
         )
       ) {
@@ -1689,6 +1884,7 @@ function ClinicalRecordModal({
         tratamiento: '',
         pagos: [newPaymentRow()],
         sinCobro: false,
+        ...keptCharge(prev),
       }))
       setCheckedFields({})
       setIsSaveBlocked(false)
@@ -1703,7 +1899,7 @@ function ClinicalRecordModal({
         'La ficha guardada no cambia hasta que presiones Guardar.',
     )
     if (!confirmed) return
-    setForm(emptyForm())
+    setForm((prev) => ({ ...emptyForm(), ...keptCharge(prev) }))
     setCheckedFields({})
     setIsSaveBlocked(false)
     setServerErrors({})
@@ -1731,6 +1927,7 @@ function ClinicalRecordModal({
   const handleSave = async (event) => {
     event.preventDefault()
     setIsSaveBlocked(false)
+    setIsLockedSave(false)
     setIsSaving(true)
     setErrorMessage('')
     setSuccessMessage('')
@@ -1747,11 +1944,14 @@ function ClinicalRecordModal({
     // Fields of the follow-up view: the only ones it sends. Symptoms, health
     // history, contact, prescription and drawing are never in a follow-up PATCH,
     // so the backend leaves them as they are.
+    const treatmentText = buildTreatment(form, stored, rest.treatment)
     const followUpPayload = {
       diagnostico: form.diagnostico.trim(),
-      tratamiento_realizado: buildTreatment(form, stored, rest.treatment),
+      // No price lines while the payments are protected: the backend keeps the saved one.
+      tratamiento_realizado: hasNoPayments ? sinLineasDePrecio(treatmentText) : treatmentText,
       // The whole list: it replaces what was saved ([] removes every payment).
-      pagos: sentRows.map((row) => ({ medio: row.medio, monto: Number(row.monto) })),
+      // Left out when the payments were not loaded.
+      ...campoPagos({ cargados: !hasNoPayments, esNueva: recordId == null, filas: sentRows }),
       sin_cobro: form.sinCobro,
     }
     const payload = isFollowUp
@@ -1862,8 +2062,35 @@ function ClinicalRecordModal({
         setShowErrorSummary(false)
         setIsRecordBlank(!hasRecordData(form) && !hasInkRef.current)
         setCopyMessage('')
+        // A new record saved without `pagos`: the answer says what there is.
+        if (!('pagos' in payload) && !hasNoPayments) {
+          const replacePayments = (pagos) => {
+            setForm((prev) => ({ ...prev, pagos }))
+            if (submittedRef.current) {
+              submittedRef.current = { ...submittedRef.current, form: { ...submittedRef.current.form, pagos } }
+            }
+          }
+          if (saved.montos_bloqueados === true) {
+            setCobros({ estado: 'protegido', conToken: false })
+            replacePayments(null)
+          } else if (saved.pagos?.length) {
+            // The appointment already had payments: show them, so the next save keeps them.
+            replacePayments(
+              saved.pagos.map((pago) => newPaymentRow(pago.medio ?? '', String(pago.monto ?? ''))),
+            )
+          }
+        }
         setSuccessMessage('Ficha guardada correctamente.')
         onSaved?.()
+      } else if (response.status === 403 && errorBody?.code === 'montos_bloqueados') {
+        // Nothing was saved and nothing typed is lost: the same save can be
+        // repeated after unlocking.
+        setCobros((prev) =>
+          prev.estado === 'abierto'
+            ? { estado: 'abierto', conToken: true }
+            : { estado: 'protegido', conToken: false },
+        )
+        setIsLockedSave(true)
       } else {
         showSaveErrors(response.status, errorBody)
       }
@@ -1911,7 +2138,7 @@ function ClinicalRecordModal({
   if (showErrorSummary && visibleErrorKeys.length === 0) setShowErrorSummary(false)
   const errorLabel = (key) => {
     if (FIELD_LABELS[key]) return FIELD_LABELS[key]
-    const index = form.pagos.findIndex((row) => key.startsWith(`pago-${row.id}-`))
+    const index = (form.pagos ?? []).findIndex((row) => key.startsWith(`pago-${row.id}-`))
     if (index === -1) return 'Ficha'
     return `Pago ${index + 1}, ${key.endsWith('-medio') ? 'medio de pago' : 'monto'}`
   }
@@ -1942,13 +2169,14 @@ function ClinicalRecordModal({
   const maxPerMedio = limitOrDefault(options?.pagos_maximo_por_medio, PAGOS_POR_MEDIO_PREDETERMINADO)
   const medioCounts = countMedios(form.pagos)
   const hasFreeMedio = medioOptions.some((option) => (medioCounts[option.codigo] ?? 0) < maxPerMedio)
-  const canAddPayment = form.pagos.length < maxPayments && hasFreeMedio
+  const paymentCount = form.pagos?.length ?? 0
+  const canAddPayment = paymentCount < maxPayments && hasFreeMedio
   const perMedioHint = `Cada medio de pago se puede usar hasta ${maxPerMedio} ${timesLabel(maxPerMedio)} por atención.`
   const addPaymentHint = canAddPayment
     ? maxPerMedio > 1
       ? perMedioHint
       : ''
-    : form.pagos.length >= maxPayments
+    : paymentCount >= maxPayments
       ? `Se pueden registrar hasta ${maxPayments} ${maxPerMedio > 1 ? 'pagos' : 'medios de pago'} por atención.`
       : maxPerMedio > 1
         ? `Todos los medios de pago ya se usaron ${maxPerMedio} ${timesLabel(maxPerMedio)}.`
@@ -1957,11 +2185,15 @@ function ClinicalRecordModal({
     (sum, row) => sum + (Number(row.monto) || 0),
     0,
   )
-  const isSaveDisabled = isSaving || isLoading || hasForeignRecord || Boolean(migrationBlock) || !options
+  const isSaveDisabled =
+    isSaving || isLoading || isLoadingPayments || hasForeignRecord || Boolean(migrationBlock) || !options
 
-  // Stale results (another appointment or an older attempt) count as loading.
+  // Stale results (another appointment, an older attempt or another lock state)
+  // count as loading.
   const historyView =
-    history.appointmentId === appointmentId && history.attempt === historyAttempt
+    history.appointmentId === appointmentId &&
+    history.attempt === historyAttempt &&
+    history.version === montos.version
       ? { ...history, limit: HISTORY_LIMIT }
       : { status: 'loading' }
   const lastVisitDate =
@@ -1971,6 +2203,47 @@ function ClinicalRecordModal({
   const medioLabel = (code) =>
     options?.medios_pago.find((option) => option.codigo === code)?.etiqueta ?? code
   const sinCobroError = fieldError('sinCobro')
+  // Shown with or without the payments: the mark itself is not an amount.
+  const freeCharge = (
+    <div className="clinical-free">
+      <label className="clinical-check clinical-free__check">
+        <input
+          id={FIELD_INPUT_IDS.sinCobro}
+          type="checkbox"
+          checked={form.sinCobro}
+          onChange={handleSinCobroChange}
+          aria-invalid={sinCobroError ? true : undefined}
+          aria-describedby={
+            [
+              sinCobroError && `${FIELD_INPUT_IDS.sinCobro}-error`,
+              form.sinCobro && `${FIELD_INPUT_IDS.sinCobro}-hint`,
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+        />
+        Atención sin cobro
+      </label>
+      {sinCobroError && (
+        <p id={`${FIELD_INPUT_IDS.sinCobro}-error`} className="clinical-field__error">
+          {sinCobroError}
+        </p>
+      )}
+      {form.sinCobro && (
+        <p id={`${FIELD_INPUT_IDS.sinCobro}-hint`} className="clinical-field__hint">
+          No se registran pagos y no suma a las ganancias. Desmarca la casilla
+          para registrar un pago.
+        </p>
+      )}
+      {/* Only after unlocking: saving would remove the rows behind the box. */}
+      {form.sinCobro && !hasNoPayments && !isHidden && filledPayments(form.pagos).length > 0 && (
+        <p className="clinical-field__error">
+          Esta atención tiene pagos escritos: al guardar se quitarán. Desmarca la casilla para
+          conservarlos.
+        </p>
+      )}
+    </div>
+  )
 
   return (
     <MotionConfig reducedMotion="user">
@@ -2616,7 +2889,47 @@ function ClinicalRecordModal({
                           </fieldset>
                         )}
 
-                        {options && (
+                        {options && (hasNoPayments || isHidden) && (
+                          <fieldset
+                            id={FIELD_INPUT_IDS.pagos}
+                            className="clinical-fieldset clinical-subsection"
+                            tabIndex={-1}
+                          >
+                            <legend className="clinical-subsection__title">Pagos</legend>
+                            {cobros.estado === 'pendiente' ? (
+                              <p className="clinical-field__hint" role="status">
+                                Comprobando los cobros…
+                              </p>
+                            ) : (
+                              <>
+                                {freeCharge}
+                                {isLoadingPayments ? (
+                                  <p className="clinical-field__hint" role="status">
+                                    Cargando los cobros…
+                                  </p>
+                                ) : isProtected && montos.desbloqueado ? (
+                                  <div role="alert">
+                                    <p className="clinical-field__error">{paymentsError}</p>
+                                    <button
+                                      type="button"
+                                      className="clinical-btn"
+                                      onClick={() => {
+                                        setCobrosError({ version: -1, message: '' })
+                                        setCobrosAttempt((count) => count + 1)
+                                      }}
+                                    >
+                                      Reintentar
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <Protegido onDesbloqueado={focusPayments} />
+                                )}
+                              </>
+                            )}
+                          </fieldset>
+                        )}
+
+                        {options && !hasNoPayments && !isHidden && (
                           <fieldset
                             id={FIELD_INPUT_IDS.pagos}
                             className="clinical-fieldset clinical-subsection"
@@ -2634,37 +2947,7 @@ function ClinicalRecordModal({
                                 Precio registrado (formato antiguo): {legacyPrice}
                               </p>
                             )}
-                            <div className="clinical-free">
-                              <label className="clinical-check clinical-free__check">
-                                <input
-                                  id={FIELD_INPUT_IDS.sinCobro}
-                                  type="checkbox"
-                                  checked={form.sinCobro}
-                                  onChange={handleSinCobroChange}
-                                  aria-invalid={sinCobroError ? true : undefined}
-                                  aria-describedby={
-                                    [
-                                      sinCobroError && `${FIELD_INPUT_IDS.sinCobro}-error`,
-                                      form.sinCobro && `${FIELD_INPUT_IDS.sinCobro}-hint`,
-                                    ]
-                                      .filter(Boolean)
-                                      .join(' ') || undefined
-                                  }
-                                />
-                                Atención sin cobro
-                              </label>
-                              {sinCobroError && (
-                                <p id={`${FIELD_INPUT_IDS.sinCobro}-error`} className="clinical-field__error">
-                                  {sinCobroError}
-                                </p>
-                              )}
-                              {form.sinCobro && (
-                                <p id={`${FIELD_INPUT_IDS.sinCobro}-hint`} className="clinical-field__hint">
-                                  No se registran pagos y no suma a las ganancias. Desmarca la casilla
-                                  para registrar un pago.
-                                </p>
-                              )}
-                            </div>
+                            {freeCharge}
                             {!form.sinCobro && (
                             <div className="clinical-payments">
                               {form.pagos.map((row, index) => {
@@ -2840,6 +3123,19 @@ function ClinicalRecordModal({
                     {FIELDS_ERROR_MESSAGE}
                   </p>
                 )}
+                {isLockedSave &&
+                  (montos.desbloqueado ? (
+                    <p className="clinical-message clinical-message--success" role="status">
+                      {isLoadingPayments ? 'Desbloqueado. Cargando los cobros…' : UNLOCKED_RETRY_MESSAGE}
+                    </p>
+                  ) : (
+                    <>
+                      <p className="clinical-message clinical-message--error" role="alert">
+                        {LOCKED_SAVE_MESSAGE}
+                      </p>
+                      <Protegido onDesbloqueado={focusSave} />
+                    </>
+                  ))}
                 {errorMessage && (
                   <p
                     className="clinical-message clinical-message--error"

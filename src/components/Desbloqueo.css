@@ -1,0 +1,100 @@
+/* Desbloqueo de montos. Tokens de :root (index.css). */
+
+.unlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  text-align: left;
+}
+
+.unlock__text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.unlock__text svg {
+  flex-shrink: 0;
+}
+
+.unlock__form {
+  width: 100%;
+  max-width: 26rem;
+}
+
+.unlock__label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.unlock__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.unlock__input {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 1rem; /* sin zoom automático en iOS */
+}
+
+.unlock__input[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+.unlock__btn {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.unlock__btn--primary {
+  border-color: var(--color-bg-deep);
+  background: var(--color-bg-deep);
+  color: var(--color-on-primary);
+}
+
+.unlock__btn[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.65;
+}
+
+.unlock__input:focus-visible,
+.unlock__btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.unlock__error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-danger);
+}

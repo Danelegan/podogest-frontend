@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import useMontos from '../../hooks/useMontos'
+import Protegido from '../Desbloqueo'
 import ValesDialog from './ValesDialog'
 import Field from './ValesField'
 import { valesRequest } from './valesApi'
@@ -48,6 +50,9 @@ function ValeActionDialog({ kind, vale, onClose, onVale, onRefresh, onSessionExp
   const [error, setError] = useState('')
   const [blocked, setBlocked] = useState(false)
   const [busy, setBusy] = useState(false)
+  // El servidor pidió desbloquear antes de hacer la operación.
+  const [needsUnlock, setNeedsUnlock] = useState(false)
+  const { desbloqueado } = useMontos()
   const [outcome, setOutcome] = useState(null)
   const headingRef = useRef(null)
   const focusFieldRef = useRef('')
@@ -127,6 +132,7 @@ function ValeActionDialog({ kind, vale, onClose, onVale, onRefresh, onSessionExp
   const send = async () => {
     setBusy(true)
     setError('')
+    setNeedsUnlock(false)
     const { path, body } = buildRequest()
     const response = await valesRequest(path, { method: 'POST', body })
     setBusy(false)
@@ -162,6 +168,8 @@ function ValeActionDialog({ kind, vale, onClose, onVale, onRefresh, onSessionExp
       onRefresh(vale.id)
       setBlocked(true)
     }
+    // No se hizo nada: tras desbloquear se reintenta el mismo envío.
+    if (problem.kind === 'locked') return setNeedsUnlock(true)
     setError(problem.message)
   }
 
@@ -327,6 +335,14 @@ function ValeActionDialog({ kind, vale, onClose, onVale, onRefresh, onSessionExp
               {error}
             </p>
           )}
+          {needsUnlock &&
+            (desbloqueado ? (
+              <p role="status" className="vales-note">
+                Desbloqueado. Vuelve a intentarlo.
+              </p>
+            ) : (
+              <Protegido texto="Los montos están protegidos. Desbloquea para continuar." abierto />
+            ))}
           <div className="vales-actions">
             {blocked ? (
               <button type="button" className="vales-btn vales-btn--primary" onClick={onClose}>
