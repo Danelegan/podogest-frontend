@@ -29,7 +29,7 @@ function HeroSection({ onOpenBooking, onRequestService, titleRef }) {
               className="hero__btn hero__btn--primary"
               onClick={onOpenBooking}
             >
-              Reserva tu cita
+              Reservar hora
             </button>
             <a
               href="https://wa.me/56972836396"

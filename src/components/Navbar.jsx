@@ -63,7 +63,7 @@ function Navbar({ onOpenBooking }) {
             className="navbar__cta"
             onClick={handleBookingClick}
           >
-            Agendar Hora
+            Reservar hora
           </button>
         </nav>
       </div>
