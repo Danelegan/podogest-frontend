@@ -1,4 +1,4 @@
-import { DIAGNOSIS_DURATION, DIAGNOSIS_SERVICE, DIAGNOSIS_TERMS } from '../config/diagnosis'
+import { DIAGNOSIS_DURATION, DIAGNOSIS_DURATION_LONG, DIAGNOSIS_SERVICE, DIAGNOSIS_TERMS } from '../config/diagnosis'
 import './DiagnosisSection.css'
 
 // Pie izquierdo visto desde la planta (viewBox propio de 100 × 220).
@@ -112,7 +112,7 @@ function DiagnosisSection({ onRequestService }) {
             ¿Dolor o molestias? Revisa tus pies por <em>$5.000</em>
           </h2>
           <p className="diagnosis__text">
-            Un diagnóstico podológico de {DIAGNOSIS_DURATION} para saber qué tienen tus pies.
+            Un diagnóstico podológico de {DIAGNOSIS_DURATION_LONG} para saber qué tienen tus pies.
           </p>
           <Heartbeat />
           <p className="diagnosis__terms">{DIAGNOSIS_TERMS}</p>
