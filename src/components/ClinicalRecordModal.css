@@ -1007,3 +1007,51 @@
     align-items: flex-start;
   }
 }
+
+/* "Dictar o escribir la atención". */
+.clinical-dictation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.clinical-dictation__send {
+  align-self: flex-start;
+}
+
+.clinical-dictation__panel {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.clinical-dictation__panel ul {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-5);
+  white-space: pre-line;
+}
+
+.clinical-dictation__title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.clinical-dictation__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 720px) {
+  .clinical-dictation__send,
+  .clinical-dictation__actions .clinical-btn {
+    align-self: stretch;
+    flex: 1 1 100%;
+  }
+
+  .clinical-dictation__send {
+    flex: none;
+  }
+}

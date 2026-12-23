@@ -24,9 +24,11 @@ import useMontos from '../hooks/useMontos'
 import { authFetch, SESSION_EXPIRED_UNSAVED_MESSAGE } from '../utils/auth'
 import { campoPagos, esLineaDePrecio, fusionarCobros, sinLineasDePrecio } from '../utils/fichaCobros'
 import { bloquearSiEs, tokenMontos } from '../utils/montosStore'
+import { leerDictado } from '../utils/dictado'
 import { parseObservations, PODOGRAM_MAPS } from '../utils/podogram'
 import { clinicDateOf, clinicNow, formatDashDate, formatDateString } from '../utils/clinicDate'
 import Protegido from './Desbloqueo'
+import DictadoAtencion from './DictadoAtencion'
 import FotosFicha from './FotosFicha'
 import NextControlSection from './NextControlSection'
 import PatientHistory from './PatientHistory'
@@ -882,6 +884,8 @@ function Section({ icon: Icon, title, hidden = false, children }) {
 }
 
 const EMPTY_CONTROL_DRAFT = { date: '', time: '' }
+// Text of "Dictar o escribir la atención" and the last one interpreted.
+const EMPTY_DICTATION = { text: '', done: '' }
 
 // The modal is designed for a 1440x800 viewport; smaller screens (not phones,
 // where it is full screen) see it scaled down proportionally, never below 0.75.
@@ -980,6 +984,7 @@ function ClinicalRecordModal({
   const [history, setHistory] = useState({ appointmentId: null, attempt: 0, status: 'loading' })
   const [historyAttempt, setHistoryAttempt] = useState(0)
   const [copyMessage, setCopyMessage] = useState('')
+  const [dictation, setDictation] = useState(EMPTY_DICTATION)
   const montos = useMontos()
   // See OPEN_PAYMENTS.
   const [cobros, setCobros] = useState(OPEN_PAYMENTS)
@@ -1084,6 +1089,7 @@ function ClinicalRecordModal({
       setIsRecordBlank(true)
       setView(mode)
       setCopyMessage('')
+      setDictation(EMPTY_DICTATION)
       setCobros(OPEN_PAYMENTS)
       setCobrosError({ version: -1, message: '' })
       setIsLockedSave(false)
@@ -1422,7 +1428,11 @@ function ClinicalRecordModal({
   // An hour chosen for the next control but not booked yet.
   const hasControlDraft = () => !isLoading && proximoControl == null && controlDraft.time !== ''
 
-  const hasUnsavedChanges = () => hasRecordChanges() || hasControlDraft()
+  // Text typed or dictated that hasn't been put in the record yet.
+  const hasDictationDraft = () =>
+    !isLoading && dictation.text.trim() !== '' && dictation.text !== dictation.done
+
+  const hasUnsavedChanges = () => hasRecordChanges() || hasControlDraft() || hasDictationDraft()
 
   // The control is booked at once (no "Guardar"); the dashboard updates its list.
   const handleControlChange = (control, changedAppointment) => {
@@ -1439,7 +1449,9 @@ function ClinicalRecordModal({
       ? 'Hay cambios sin guardar en la ficha. ¿Cerrar y descartarlos?'
       : hasControlDraft()
         ? 'Elegiste una hora para el próximo control, pero no la agendaste. ¿Cerrar de todos modos?'
-        : ''
+        : hasDictationDraft()
+          ? 'Hay texto dictado que no se pasó a la ficha. ¿Cerrar y descartarlo?'
+          : ''
     if (question && !window.confirm(question)) return
     onClose()
   }
@@ -1873,6 +1885,35 @@ function ClinicalRecordModal({
       `Datos copiados de la atención del ${formatDashDate(history.fichas[0]?.appointment_date)}. ` +
         'Revísalos antes de guardar.',
     )
+  }
+
+  const readDictation = (campos, modo) =>
+    leerDictado(campos, {
+      modo,
+      form,
+      claves: { medicos: MEDICAL_KEYS, sintomas: SYMPTOM_KEYS },
+      etiquetas: { ...FIELD_LABELS, otros: 'Otros' },
+      listas: {
+        genero: GENDERS,
+        estadoCivil: CIVIL_STATUSES,
+        consume: CONSUMES,
+        familiares: FAMILY_HISTORY,
+        problemas: PROBLEMS,
+      },
+      recetas: options.receta_medicamentos.map((option) => option.codigo),
+      recetaOtro: RECETA_OTRO,
+      edadDe: (nacimiento) => ageOn(nacimiento, appointmentDay),
+    })
+
+  // What the dictation fills in goes to the form only; Guardar saves it.
+  const applyDictation = (changes, modo) => {
+    const fields = Object.keys(changes)
+    if (!fields.length) return
+    // "Control" doesn't show the rest of the fields.
+    if (modo === 'completa') setView('completa')
+    clearServerErrors(...fields, 'edad', 'presion')
+    setSuccessMessage('')
+    setForm((prev) => ({ ...prev, ...changes }))
   }
 
   const handleClear = () => {
@@ -2395,6 +2436,19 @@ function ClinicalRecordModal({
                       medioLabel={medioLabel}
                       onRetry={() => setHistoryAttempt((value) => value + 1)}
                     />
+                    {options?.dictado_activo === true && (
+                      <DictadoAtencion
+                        modo={view}
+                        text={dictation.text}
+                        onTextChange={(text) => setDictation((prev) => ({ ...prev, text }))}
+                        onInterpreted={() => setDictation((prev) => ({ ...prev, done: prev.text }))}
+                        form={form}
+                        read={readDictation}
+                        onApply={applyDictation}
+                        disabled={isSaving || hasForeignRecord || Boolean(migrationBlock)}
+                        onSessionExpired={() => latestRef.current.sessionExpired()}
+                      />
+                    )}
                     <Section icon={User} title="Datos del paciente" hidden={isFollowUp}>
                       {canCopyLastVisit && (
                         <div className="patient-copy">
