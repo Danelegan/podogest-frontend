@@ -954,9 +954,16 @@
   display: none !important;
 }
 
+/* "Control" / "Ficha completa": between the header and the scrolling body, so
+   it stays in view. */
 .clinical-view-switch {
-  display: flex;
-  justify-content: flex-end;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 
 /* Read-only patient header of the follow-up view. */
@@ -991,8 +998,8 @@
 }
 
 @media (max-width: 720px) {
-  .clinical-view-switch .clinical-btn {
-    width: 100%;
+  .clinical-view-switch {
+    padding: var(--space-2) var(--space-4);
   }
 
   .clinical-patient {

@@ -612,6 +612,13 @@ const sameField = (a, b, field) => isSameForm(a, b, [field])
 // The only fields a follow-up record ("seguimiento") shows and sends. The
 // anesthesia line lives in tratamiento_realizado and is kept as it is.
 const FOLLOW_UP_FIELDS = ['diagnostico', 'tratamiento', 'anestesia', 'pagos', 'sinCobro']
+// The ones on screen there: the anesthesia is sent but has no input.
+const FOLLOW_UP_VISIBLE_FIELDS = FOLLOW_UP_FIELDS.filter((field) => field !== 'anestesia')
+// The two views the selector above the record offers.
+const VIEW_OPTIONS = [
+  { value: 'seguimiento', label: 'Control' },
+  { value: 'completa', label: 'Ficha completa' },
+]
 // Error keys that belong to those fields (payment rows are `pago-<id>-…`).
 const isFollowUpErrorKey = (key) =>
   key === 'diagnostico' || key === 'tratamiento' || key === 'sinCobro' || key === 'pagos' || key.startsWith('pago-')
@@ -913,9 +920,10 @@ function ClinicalRecordModal({
 }) {
   const modalScale = useModalScale(isOpen)
   const [form, setForm] = useState(EMPTY_FORM)
-  // 'seguimiento' (diagnosis, treatment and payment only) or 'completa'. It
-  // starts as `mode`; a record with data outside those fields opens in
-  // 'completa', and "Ver ficha completa" switches between the two. The hidden
+  // 'seguimiento' ("Control": diagnosis, treatment and payment only) or
+  // 'completa'. It starts as `mode`; a saved record opens in 'completa' if it
+  // has data outside those fields and in 'seguimiento' if it only has those.
+  // The selector switches between the two on any appointment. The hidden
   // sections stay mounted (only `hidden`), so nothing is lost by switching.
   const [view, setView] = useState(mode)
   const isFollowUp = view === 'seguimiento'
@@ -1168,7 +1176,8 @@ function ClinicalRecordModal({
           kept.medical.length > 0 ||
           kept.symptoms.length > 0 ||
           hasRecordData(loaded.form, FOLLOW_UP_FIELDS)
-        if (mode === 'seguimiento' && hasOtherData) setView('completa')
+        if (hasOtherData) setView('completa')
+        else if (hasRecordData(loaded.form)) setView('seguimiento')
       } catch (error) {
         if (error.name === 'AbortError') return
         setErrorMessage('No se pudo conectar con el servidor.')
@@ -1385,27 +1394,29 @@ function ClinicalRecordModal({
     (!isSameForm(form, baselineRef.current.form, isFollowUp ? FOLLOW_UP_FIELDS : undefined) ||
       (!isFollowUp && drawEditsRef.current !== baselineRef.current.drawEdits))
 
-  // Changes in fields the follow-up view neither shows nor saves.
+  // Changes in fields the follow-up view doesn't show.
   const hasHiddenChanges = () => {
-    const otherFields = Object.keys(EMPTY_FORM).filter((field) => !FOLLOW_UP_FIELDS.includes(field))
+    const otherFields = Object.keys(EMPTY_FORM).filter((field) => !FOLLOW_UP_VISIBLE_FIELDS.includes(field))
     return (
       !isSameForm(form, baselineRef.current.form, otherFields) ||
       drawEditsRef.current !== baselineRef.current.drawEdits
     )
   }
 
-  const handleToggleView = () => {
-    if (!isFollowUp) {
+  const handleSelectView = (next) => {
+    // While loading, the answer still decides the view.
+    if (isLoading || next === view) return
+    if (next === 'seguimiento') {
       if (hasHiddenChanges()) {
         setSuccessMessage('')
         setErrorMessage(
-          'Hay cambios sin guardar en la ficha completa. Guárdalos antes de volver a la vista de seguimiento.',
+          'Hay cambios sin guardar en la ficha completa. Guárdalos antes de cambiar a Control.',
         )
         return
       }
       setErrorMessage('')
     }
-    setView(isFollowUp ? 'completa' : 'seguimiento')
+    setView(next)
   }
 
   // An hour chosen for the next control but not booked yet.
@@ -1872,7 +1883,7 @@ function ClinicalRecordModal({
       // Only what this view shows; the rest of the record stays as it is.
       if (
         !window.confirm(
-          `¿Vaciar el seguimiento? Se borrarán diagnóstico, tratamiento${keepPayments ? '' : ' y cobro'} del formulario. ` +
+          `¿Vaciar el control? Se borrarán diagnóstico, tratamiento${keepPayments ? '' : ' y cobro'} del formulario. ` +
             'La ficha guardada no cambia hasta que presiones Guardar.',
         )
       ) {
@@ -1915,6 +1926,10 @@ function ClinicalRecordModal({
     const { fields, general } = parseSaveErrors(body, sentPaymentsRef.current)
     const keys = orderErrorKeys(Object.keys(fields), form.pagos)
     setServerErrors(fields)
+    // An error on a field "Control" doesn't show: open the full record to see it.
+    if (isFollowUp && keys.some((key) => !isFollowUpErrorKey(key))) {
+      setView('completa')
+    }
     if (keys.length) {
       setShowErrorSummary(true)
       pendingFocusRef.current = fieldInputId(keys[0])
@@ -2287,7 +2302,7 @@ function ClinicalRecordModal({
                     className="clinical-header__title"
                     tabIndex={-1}
                   >
-                    {isFollowUp ? 'Ficha de seguimiento' : 'Ficha clínica podológica'}
+                    {isFollowUp ? 'Ficha de control' : 'Ficha clínica podológica'}
                   </h1>
                   <p id="clinical-modal-meta" className="clinical-header__meta">
                     {recordLabel}
@@ -2317,6 +2332,22 @@ function ClinicalRecordModal({
               <p className="clinical-sr-only" role="status">
                 {isLoading ? 'Cargando ficha…' : ''}
               </p>
+
+              <div className="clinical-view-switch" role="group" aria-label="Tipo de ficha">
+                {VIEW_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className="clinical-btn clinical-btn--toggle"
+                    aria-pressed={view === option.value}
+                    // aria-disabled instead of disabled so the button keeps focus.
+                    aria-disabled={isLoading || undefined}
+                    onClick={() => handleSelectView(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
 
               <div className="clinical-body" aria-busy={isLoading}>
                 {isLoading ? (
@@ -2348,13 +2379,6 @@ function ClinicalRecordModal({
                             </li>
                           ))}
                         </ul>
-                      </div>
-                    )}
-                    {mode === 'seguimiento' && (
-                      <div className="clinical-view-switch">
-                        <button type="button" className="clinical-btn" onClick={handleToggleView}>
-                          {isFollowUp ? 'Ver ficha completa' : 'Volver a la vista de seguimiento'}
-                        </button>
                       </div>
                     )}
                     {isFollowUp && (
