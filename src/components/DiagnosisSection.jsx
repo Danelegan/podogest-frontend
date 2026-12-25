@@ -67,8 +67,8 @@ function DiagnosisMedia() {
         className="diagnosis__media"
         src="/diagnostico.webp"
         alt="Podóloga con guantes, mascarilla y antiparras revisando el pie de un paciente en la clínica"
-        width="960"
-        height="1200"
+        width="900"
+        height="1125"
         loading="lazy"
         decoding="async"
       />
@@ -115,12 +115,13 @@ function DiagnosisSection({ onRequestService }) {
   return (
     <section className="diagnosis" id="diagnostico" aria-labelledby="diagnosis-title">
       <div className="diagnosis__container">
+        <h2 id="diagnosis-title" className="diagnosis__title">
+          ¿Dolor o molestias? Revisa tus pies por <span className="diagnosis__price">$5.000</span>
+        </h2>
+
         <DiagnosisMedia />
 
         <div className="diagnosis__content">
-          <h2 id="diagnosis-title" className="diagnosis__title">
-            ¿Dolor o molestias? Revisa tus pies por <span className="diagnosis__price">$5.000</span>
-          </h2>
           <p className="diagnosis__text">
             Un diagnóstico podológico de {DIAGNOSIS_DURATION_LONG} para saber qué tienen tus pies.
           </p>

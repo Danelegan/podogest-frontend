@@ -1,6 +1,5 @@
 /* Diagnóstico, entre el inicio y los servicios. Fondo crema para cortar con el
-   azul del hero y el blanco de Servicios; en computador la imagen se monta
-   sobre el hero. Solo colores de :root (index.css). */
+   azul del hero y el blanco de Servicios. Solo colores de :root (index.css). */
 .diagnosis,
 .diagnosis *,
 .diagnosis *::before,
@@ -9,32 +8,38 @@
 }
 
 .diagnosis {
-  --diagnosis-overlap: 4rem; /* cuánto sube la imagen sobre el hero */
+  /* Alto del video; el mínimo deja sitio a la etiqueta y al botón de pausa. */
+  --diagnosis-media-height: clamp(22rem, 75vh, 600px);
+  --diagnosis-media-radius: 16px;
+  --diagnosis-media-shadow: 0 20px 48px color-mix(in srgb, var(--color-bg-deeper) 16%, transparent);
+  --diagnosis-media-inset: 1.25rem; /* etiqueta y botón, a salvo de la curva */
   background: var(--color-bg-warm);
   color: var(--color-text);
   font-family: var(--font-ui);
   text-align: left;
-  padding: 0 1.5rem;
-  scroll-margin-top: calc(5rem + var(--diagnosis-overlap)); /* navbar sticky */
+  padding: 4.5rem 1.5rem;
+  scroll-margin-top: 5rem; /* navbar sticky */
 }
 
 .diagnosis__container {
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); /* título · video · texto */
   align-items: center;
-  gap: 5rem;
+  gap: clamp(2rem, 4vw, 3.5rem);
 }
 
 /* ---------- Imagen ---------- */
 
 .diagnosis__visual {
   position: relative;
-  align-self: start; /* siempre sobre el hero, aunque el texto sea más alto */
+  justify-self: center;
+  width: min(40vw, calc(var(--diagnosis-media-height) * 4 / 5));
   aspect-ratio: 4 / 5;
-  margin: calc(var(--diagnosis-overlap) * -1) 0 var(--diagnosis-overlap);
   overflow: hidden;
+  border-radius: var(--diagnosis-media-radius);
+  box-shadow: var(--diagnosis-media-shadow);
   background: var(--color-border-warm); /* mientras carga la foto */
 }
 
@@ -45,6 +50,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border-radius: inherit;
 }
 
 /* El clip aparece sobre la foto recién cuando empieza a moverse. */
@@ -59,10 +65,14 @@
 
 .diagnosis__tag {
   position: absolute;
-  left: 0;
-  bottom: 1.75rem;
+  left: var(--diagnosis-media-inset);
+  bottom: var(--diagnosis-media-inset);
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height); /* a la par del botón de pausa */
   margin: 0;
-  padding: 0.75rem 1.25rem;
+  padding: 0 1.1rem;
+  border-radius: var(--radius-pill);
   background: var(--color-success-strong);
   color: var(--color-surface); /* 6.7:1 */
   font-size: 1.1rem;
@@ -72,8 +82,8 @@
 
 .diagnosis__toggle {
   position: absolute;
-  right: 0.75rem;
-  bottom: 0.75rem;
+  right: var(--diagnosis-media-inset);
+  bottom: var(--diagnosis-media-inset);
   display: grid;
   place-items: center;
   width: var(--control-height);
@@ -100,23 +110,25 @@
 
 /* ---------- Texto ---------- */
 
-.diagnosis__content {
-  padding: 4rem 0;
-}
-
 .diagnosis__title {
-  margin: 0 0 1.5rem;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.4rem, 4.4vw, 3.6rem);
+  font-size: clamp(1.9rem, 2.8vw, 2.2rem); /* la pregunta cabe en dos líneas */
   font-weight: 500;
-  line-height: 1.12;
+  line-height: 1.15;
   letter-spacing: -0.01em;
   color: var(--color-text);
+  text-align: right;
   text-wrap: balance;
 }
 
 .diagnosis__price {
+  display: block;
+  margin-top: 0.75rem;
   color: var(--color-success-strong); /* 5.78:1 */
+  font-size: clamp(3.2rem, 5vw, 4.1rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
@@ -124,14 +136,18 @@
   max-width: 46ch;
   font-size: 1.2rem;
   line-height: 1.6;
+  text-wrap: balance; /* sin palabras solas al final */
 }
 
 .diagnosis__terms {
-  max-width: 52ch;
-  margin-top: 1.25rem;
-  color: var(--color-text-muted); /* 5.10:1 */
-  font-size: 1rem;
-  line-height: 1.6;
+  max-width: 34rem;
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 1.1rem;
+  line-height: 1.55;
+  text-wrap: balance;
 }
 
 .diagnosis__book {
@@ -146,6 +162,7 @@
   font-size: 1.05rem;
   font-weight: 600;
   letter-spacing: inherit;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--duration) ease, border-color var(--duration) ease;
 }
@@ -160,41 +177,42 @@
   outline-offset: 3px;
 }
 
-@media (max-width: 1024px) {
-  .diagnosis {
-    --diagnosis-overlap: 2rem; /* menos que el margen inferior del hero */
-  }
-
-  .diagnosis__container {
-    gap: 3rem;
+/* Tres columnas más angostas: el texto del botón sigue en una línea. */
+@media (min-width: 1025px) and (max-width: 1200px) {
+  .diagnosis__book {
+    padding: 0 0.75rem;
   }
 }
 
-/* Una columna: la imagen va arriba, de borde a borde. */
-@media (max-width: 768px) {
+/* Una columna centrada: título, video, texto y botón. */
+@media (max-width: 1024px) {
   .diagnosis {
-    --diagnosis-overlap: 0rem;
-    padding: 0 1rem;
+    padding-block: 3.5rem;
   }
 
   .diagnosis__container {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    gap: 2.25rem;
   }
 
   .diagnosis__visual {
-    aspect-ratio: 1 / 1.1;
-    max-height: 80vh;
-    width: calc(100% + 2rem);
-    margin: 0 -1rem;
+    width: min(100%, calc(var(--diagnosis-media-height) * 4 / 5));
   }
 
+  .diagnosis__title,
   .diagnosis__content {
-    padding: 2.25rem 0 3rem;
+    text-align: center;
   }
 
-  .diagnosis__title {
-    font-size: clamp(2.1rem, 10vw, 2.6rem);
+  .diagnosis__text,
+  .diagnosis__terms {
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .diagnosis {
+    padding: 2.5rem 1rem 3rem;
   }
 
   .diagnosis__text {
@@ -202,11 +220,12 @@
   }
 
   .diagnosis__terms {
-    font-size: 0.95rem;
+    font-size: 1rem;
   }
 
   .diagnosis__book {
     width: 100%;
+    max-width: 34rem; /* como el texto */
   }
 }
 
