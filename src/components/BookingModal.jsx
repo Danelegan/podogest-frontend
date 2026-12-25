@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Check, ChevronLeft, CircleCheck, Clock, MapPin, X } from 'lucide-react'
 import { DEFAULT_DOCUMENT_TYPE, validateDocument } from '../utils/documentValidation'
 import { servicesData, specialtiesData } from '../data/services'
@@ -13,6 +14,7 @@ import {
 import DocumentField from './DocumentField'
 import { MonthCalendar, TimeSlotGrid } from './SlotPicker'
 import { clinicNow } from '../utils/clinicDate'
+import { recargarTextosLegales, useTextosLegales } from '../hooks/useTextosLegales'
 import {
   addMonths,
   formatDayMonth,
@@ -67,7 +69,38 @@ const FIELD_IDS = {
   telefono: 'booking-telefono',
   email: 'booking-email',
   motivo: 'booking-motivo',
+  terminos: 'booking-terminos',
+  privacidad: 'booking-privacidad',
 }
+
+// Casillas de consentimiento (solo si el backend tiene ambos textos vigentes).
+// El enlace queda fuera del <label>: pulsarlo no marca la casilla.
+const CONSENTS = [
+  {
+    tipo: 'terminos',
+    label: 'Acepto los Términos y Condiciones',
+    linkText: 'Ver términos',
+    to: '/terminos',
+    error: 'Debes aceptar los Términos y Condiciones para reservar.',
+  },
+  {
+    tipo: 'privacidad',
+    label:
+      'Leí la Política de Privacidad y autorizo el tratamiento de mis datos personales, incluidos los de salud, para mi atención',
+    linkText: 'Ver política',
+    to: '/privacidad',
+    error: 'Debes autorizar el tratamiento de tus datos para reservar.',
+  },
+]
+
+const NO_CONSENTS = { terminos: false, privacidad: false }
+
+// Si los textos no llegan en este tiempo, se reserva como siempre, sin casillas.
+const CONSENT_WAIT_MS = 5000
+
+// 400 de consentimientos cuando la persona sí marcó las casillas.
+const CONSENTS_CHANGED =
+  'Los textos legales se actualizaron. Revísalos y vuelve a marcar las casillas para reservar.'
 
 // Backend field -> form field that shows its error. Everything else
 // (non_field_errors, date, time, detail) goes to the general message.
@@ -149,6 +182,40 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
   const [showWhatsApp, setShowWhatsApp] = useState(false)
   const [fieldErrors, setFieldErrors] = useState({})
   const [busySlots, setBusySlots] = useState([])
+
+  // Textos legales: se piden al abrir el modal (una vez por visita, compartidos
+  // con /terminos y /privacidad). Sin ambos, el formulario queda como antes.
+  const legalTexts = useTextosLegales({ activo: isOpen })
+  const [consents, setConsents] = useState(NO_CONSENTS)
+  // Tras CONSENT_WAIT_MS sin respuesta se deja de esperar (sin casillas).
+  const [consentWaitOver, setConsentWaitOver] = useState(false)
+  // Tras un 400 de consentimientos se recargan los textos; si no llegan, el
+  // mensaje ofrece WhatsApp.
+  const [consentRetry, setConsentRetry] = useState(false)
+  const focusConsentRef = useRef(false)
+  const submitRef = useRef(null)
+
+  const consentTexts = CONSENTS.map(({ tipo }) =>
+    legalTexts.textos.find((texto) => texto.tipo === tipo),
+  )
+  const isWaitingForTexts = isOpen && legalTexts.cargando && !consentWaitOver
+  const showConsents = !legalTexts.cargando && !consentWaitOver && consentTexts.every(Boolean)
+  const consentsUnavailable = consentRetry && !isWaitingForTexts && !showConsents
+
+  useEffect(() => {
+    if (!isOpen || !legalTexts.cargando) return undefined
+    const timer = setTimeout(() => setConsentWaitOver(true), CONSENT_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [isOpen, legalTexts.cargando])
+
+  // Tras recargar por un 400, el foco va a la primera casilla en cuanto vuelve.
+  // Si no vuelve, al botón: mientras esperaba estuvo deshabilitado y lo perdió.
+  useEffect(() => {
+    if (!focusConsentRef.current || isWaitingForTexts) return
+    focusConsentRef.current = false
+    if (showConsents) document.getElementById(FIELD_IDS[CONSENTS[0].tipo])?.focus()
+    else submitRef.current?.focus()
+  }, [isWaitingForTexts, showConsents])
 
   useEffect(() => {
     if (!isOpen) return undefined
@@ -295,6 +362,12 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
     clearFieldError(name)
   }
 
+  const handleConsentChange = (event) => {
+    const { name, checked } = event.target
+    setConsents((prev) => ({ ...prev, [name]: checked }))
+    if (checked) clearFieldError(name)
+  }
+
   const handleDocumentChange = (nextDocument) => {
     setFormData((prev) => ({ ...prev, ...nextDocument }))
     clearFieldError('documento')
@@ -313,13 +386,29 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (isWaitingForTexts) return
     showGeneralError('')
+    setConsentRetry(false)
 
     const documentError = validateDocument(formData.documentType, formData.documentNumber)
     if (documentError) {
       setFieldErrors((prev) => ({ ...prev, documento: documentError }))
       documentInputRef.current?.focus()
       return
+    }
+
+    // Casillas visibles: las dos son obligatorias.
+    const sentConsents = showConsents
+    if (sentConsents) {
+      const missing = CONSENTS.filter(({ tipo }) => !consents[tipo])
+      if (missing.length) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          ...Object.fromEntries(missing.map(({ tipo, error }) => [tipo, error])),
+        }))
+        document.getElementById(FIELD_IDS[missing[0].tipo])?.focus()
+        return
+      }
     }
 
     setIsLoading(true)
@@ -335,6 +424,10 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
       service_type: formData.motivo,
       appointment_date: appointmentDate,
       appointment_time: selectedTime,
+    }
+    // Versión y sha256 de los textos que la persona vio y aceptó.
+    if (sentConsents) {
+      payload.consentimientos = consentTexts.map(({ tipo, version, sha256 }) => ({ tipo, version, sha256 }))
     }
 
     try {
@@ -355,8 +448,22 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
       } else {
         // A 400 explains itself, already in Spanish: each message goes next to
         // its field, the rest (e.g. the 2-appointment limit) above the button.
-        const data = response.status === 400 ? await response.json().catch(() => null) : null
-        const { fields, general } = splitServerErrors(data)
+        let data = response.status === 400 ? await response.json().catch(() => null) : null
+        // Textos legales cambiados (o faltantes): desmarcar y pedirlos de nuevo.
+        let consentMessages = []
+        if (data && typeof data === 'object' && !Array.isArray(data) && 'consentimientos' in data) {
+          const { consentimientos: consentError, ...rest } = data
+          consentMessages = sentConsents ? [CONSENTS_CHANGED] : collectMessages(consentError).slice(0, 1)
+          data = rest
+          setConsents(NO_CONSENTS)
+          setConsentWaitOver(false)
+          setConsentRetry(true)
+          focusConsentRef.current = true
+          recargarTextosLegales()
+        }
+        const split = splitServerErrors(data)
+        const fields = split.fields
+        const general = [...consentMessages, ...split.general]
         if (!Object.keys(fields).length && !general.length) {
           showGeneralError(UNEXPECTED_ERROR, true)
           return
@@ -384,6 +491,8 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
     setFormData(INITIAL_FORM)
     setFieldErrors({})
     showGeneralError('')
+    setConsents(NO_CONSENTS)
+    setConsentRetry(false)
     setIsConfirmed(false)
   }
 
@@ -675,11 +784,48 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
                 </BookingField>
 
                 {isDiagnosis && <p className="booking-modal__note">{DIAGNOSIS_TERMS}</p>}
+                {showConsents && (
+                  <div className="booking-modal__consents">
+                    {CONSENTS.map(({ tipo, label, linkText, to }) => (
+                      <div key={tipo} className="booking-modal__consent">
+                        <div className="booking-modal__consent-row">
+                          <input
+                            id={FIELD_IDS[tipo]}
+                            type="checkbox"
+                            name={tipo}
+                            className="booking-modal__consent-input"
+                            checked={consents[tipo]}
+                            onChange={handleConsentChange}
+                            aria-required="true"
+                            {...errorProps(tipo)}
+                          />
+                          <label htmlFor={FIELD_IDS[tipo]} className="booking-modal__consent-label">
+                            {label}
+                          </label>
+                        </div>
+                        <Link
+                          to={to}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="booking-modal__consent-link"
+                        >
+                          {linkText}
+                          <span className="booking-modal__sr-only"> (se abre en una pestaña nueva)</span>
+                        </Link>
+                        {fieldErrors[tipo] && (
+                          <p id={`${FIELD_IDS[tipo]}-error`} className="booking-modal__field-error">
+                            {fieldErrors[tipo]}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {errorMessage && (
                   <p className="booking-modal__error" role="alert">
                     {errorMessage}
-                    {showWhatsApp && (
+                    {(showWhatsApp || consentsUnavailable) && (
                       <>
                         {' '}
                         <a
@@ -696,11 +842,12 @@ function BookingModal({ isOpen, onClose, initialService = '' }) {
                 )}
 
                 <button
+                  ref={submitRef}
                   type="submit"
                   className="booking-modal__submit"
-                  disabled={isLoading}
+                  disabled={isLoading || isWaitingForTexts}
                 >
-                  {isLoading ? 'Enviando…' : 'Confirmar reserva'}
+                  {isLoading ? 'Enviando…' : isWaitingForTexts ? 'Cargando…' : 'Confirmar reserva'}
                 </button>
               </form>
             )}

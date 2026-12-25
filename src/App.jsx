@@ -7,6 +7,12 @@ import ProtectedRoute from './components/ProtectedRoute'
 // El panel se descarga solo al entrar a /login o /dashboard, no en la landing.
 const AdminLogin = lazy(() => import('./components/AdminLogin'))
 const Dashboard = lazy(() => import('./components/Dashboard'))
+// Las páginas legales también van aparte: la landing no las descarga.
+const loadLegal = (name) =>
+  lazy(() => import('./components/LegalPage').then((module) => ({ default: module[name] })))
+const TerminosPage = loadLegal('TerminosPage')
+const PrivacidadPage = loadLegal('PrivacidadPage')
+const CookiesPage = loadLegal('CookiesPage')
 
 function App() {
   return (
@@ -26,6 +32,9 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/terminos" element={<TerminosPage />} />
+          <Route path="/privacidad" element={<PrivacidadPage />} />
+          <Route path="/cookies" element={<CookiesPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>

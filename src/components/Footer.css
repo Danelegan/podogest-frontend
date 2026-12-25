@@ -197,10 +197,30 @@
 .footer__bottom {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 8px 24px;
   font-size: 14px;
   color: var(--color-on-dark-faint); /* ≈ 8:1 */
+}
+
+.footer .footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.footer__legal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  color: var(--color-on-dark-soft);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.footer__legal-link:hover {
+  color: var(--color-on-primary);
 }
 
 /* ---------- Foco ---------- */
