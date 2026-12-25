@@ -1,6 +1,19 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarPlus, ChevronDown, Home, LogOut, Trash2, UserPlus, X } from 'lucide-react'
+import {
+  CalendarDays,
+  CalendarOff,
+  CalendarPlus,
+  ChartColumn,
+  ChevronDown,
+  ClipboardList,
+  Home,
+  LogOut,
+  Ticket,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react'
 import ClinicalRecordModal from './ClinicalRecordModal'
 import DailyAgenda from './DailyAgenda'
 import Protegido from './Desbloqueo'
@@ -29,6 +42,7 @@ import { normalizeDocumentSearch } from '../utils/documentValidation'
 import { panelViewFromSearch } from '../utils/panelRoutes'
 import { leerRespaldo } from '../utils/respaldo'
 import './Dashboard.css'
+import './AppointmentActions.css'
 
 // Vales de regalo: se descargan solo al abrir la pestaña.
 const ValesPanel = lazy(() => import('./vales/ValesPanel'))
@@ -757,6 +771,7 @@ function Dashboard() {
           className={`dashboard__tab ${activeTab === 'agenda' ? 'dashboard__tab--active' : ''}`}
           onClick={() => setActiveTab('agenda')}
         >
+          <span className="dashboard__tab-icon"><CalendarDays size={20} aria-hidden="true" /></span>
           <span className="dashboard__tab-long">Agenda de hoy</span>
           <span className="dashboard__tab-short">Hoy</span>
         </button>
@@ -768,6 +783,7 @@ function Dashboard() {
           className={`dashboard__tab ${activeTab === 'citas' ? 'dashboard__tab--active' : ''}`}
           onClick={() => setActiveTab('citas')}
         >
+          <span className="dashboard__tab-icon"><ClipboardList size={20} aria-hidden="true" /></span>
           <span className="dashboard__tab-long">Todas las Citas</span>
           <span className="dashboard__tab-short">Citas</span>
         </button>
@@ -779,6 +795,7 @@ function Dashboard() {
           className={`dashboard__tab ${activeTab === 'cerrados' ? 'dashboard__tab--active' : ''}`}
           onClick={() => setActiveTab('cerrados')}
         >
+          <span className="dashboard__tab-icon"><CalendarOff size={20} aria-hidden="true" /></span>
           <span className="dashboard__tab-long">Días cerrados</span>
           <span className="dashboard__tab-short">Cerrados</span>
         </button>
@@ -789,6 +806,7 @@ function Dashboard() {
           className={`dashboard__tab ${activeTab === 'resumen' ? 'dashboard__tab--active' : ''}`}
           onClick={() => setActiveTab('resumen')}
         >
+          <span className="dashboard__tab-icon"><ChartColumn size={20} aria-hidden="true" /></span>
           Resumen
         </button>
         <button
@@ -798,6 +816,7 @@ function Dashboard() {
           className={`dashboard__tab ${activeTab === 'vales' ? 'dashboard__tab--active' : ''}`}
           onClick={() => setActiveTab('vales')}
         >
+          <span className="dashboard__tab-icon"><Ticket size={20} aria-hidden="true" /></span>
           Vales
         </button>
       </div>

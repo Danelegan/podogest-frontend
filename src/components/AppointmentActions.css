@@ -1,0 +1,71 @@
+/* "Lupa" en los botones de cada cita (agenda y tabla). Solo transform y
+   box-shadow: nada cambia de lugar. Con movimiento reducido no hay nada.
+   Las escalas bajan donde los botones se estiran a lo ancho, para que no los
+   corte el borde de la tarjeta. */
+@media (prefers-reduced-motion: no-preference) {
+  .daily-agenda__actions,
+  .dashboard__actions {
+    --lupa: 1.15;
+    --lupa-vecino: 1.05;
+    --lupa-toque: 1.04;
+  }
+
+  .daily-agenda__card:not(.daily-agenda__card--free, .daily-agenda__card--blocked)
+    .daily-agenda__actions > .daily-agenda__action,
+  .dashboard__actions > .dashboard__action {
+    position: relative; /* para que el apuntado quede sobre sus vecinos */
+    transition:
+      transform var(--duration) var(--ease),
+      box-shadow var(--duration) var(--ease),
+      background-color var(--duration) var(--ease),
+      border-color var(--duration) var(--ease),
+      color var(--duration) var(--ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .daily-agenda__card:not(.daily-agenda__card--free, .daily-agenda__card--blocked)
+      .daily-agenda__actions > .daily-agenda__action:hover,
+    .dashboard__actions > .dashboard__action:hover:not(:disabled) {
+      z-index: 1;
+      transform: scale(var(--lupa));
+      box-shadow: var(--shadow-primary);
+    }
+
+    .daily-agenda__card:not(.daily-agenda__card--free, .daily-agenda__card--blocked)
+      .daily-agenda__actions > .daily-agenda__action:hover + .daily-agenda__action,
+    .daily-agenda__card:not(.daily-agenda__card--free, .daily-agenda__card--blocked)
+      .daily-agenda__actions > .daily-agenda__action:has(+ .daily-agenda__action:hover),
+    .dashboard__actions > .dashboard__action:hover:not(:disabled) + .dashboard__action,
+    .dashboard__actions > .dashboard__action:has(+ .dashboard__action:hover:not(:disabled)) {
+      transform: scale(var(--lupa-vecino));
+      box-shadow: var(--shadow-primary);
+    }
+
+    /* Agenda en una ventana angosta: botones a lo ancho. */
+    @media (max-width: 639px) {
+      .daily-agenda__actions {
+        --lupa: 1.04;
+        --lupa-vecino: 1.01;
+      }
+    }
+
+    /* Tabla en tarjetas: botones a lo ancho. */
+    @media (max-width: 960px) {
+      .dashboard__actions {
+        --lupa: 1.03;
+        --lupa-vecino: 1.01;
+      }
+    }
+  }
+
+  /* Con el dedo: solo mientras se presiona. */
+  @media (pointer: coarse) {
+    .daily-agenda__card:not(.daily-agenda__card--free, .daily-agenda__card--blocked)
+      .daily-agenda__actions > .daily-agenda__action:active,
+    .dashboard__actions > .dashboard__action:active:not(:disabled) {
+      z-index: 1;
+      transform: scale(var(--lupa-toque));
+      box-shadow: var(--shadow-primary);
+    }
+  }
+}
