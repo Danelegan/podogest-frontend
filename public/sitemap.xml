@@ -5,4 +5,19 @@
     <lastmod>2026-10-04</lastmod>
     <priority>1.0</priority>
   </url>
+  <url>
+    <loc>https://www.pasossaludables.cl/terminos</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://www.pasossaludables.cl/privacidad</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://www.pasossaludables.cl/cookies</loc>
+    <lastmod>2026-12-25</lastmod>
+    <priority>0.3</priority>
+  </url>
 </urlset>

@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import './Navbar.css'
 
+// En la landing, onOpenBooking abre el modal y los enlaces bajan a cada sección.
+// Sin él (páginas legales), los enlaces llevan a la landing y "Reservar hora" a /reservar.
 function Navbar({ onOpenBooking }) {
+  const isLanding = Boolean(onOpenBooking)
+  const home = isLanding ? '' : '/'
   const [isOpen, setIsOpen] = useState(false)
   const toggleRef = useRef(null)
 
@@ -28,9 +33,15 @@ function Navbar({ onOpenBooking }) {
   return (
     <header className="navbar">
       <div className="navbar__container">
-        <a href="#top" className="navbar__logo" onClick={closeMenu}>
-          <img src="/logo.jpeg" alt="Pasos Saludables" className="navbar__logo-img" />
-        </a>
+        {isLanding ? (
+          <a href="#top" className="navbar__logo" onClick={closeMenu}>
+            <img src="/logo.jpeg" alt="Pasos Saludables" className="navbar__logo-img" />
+          </a>
+        ) : (
+          <Link to="/" className="navbar__logo">
+            <img src="/logo.jpeg" alt="Pasos Saludables, ir al inicio" className="navbar__logo-img" />
+          </Link>
+        )}
 
         <button
           ref={toggleRef}
@@ -49,22 +60,28 @@ function Navbar({ onOpenBooking }) {
         <nav id="navbar-menu" className={`navbar__nav ${isOpen ? 'is-open' : ''}`}>
           <ul className="navbar__links">
             <li>
-              <a href="#servicios" onClick={closeMenu}>Servicios</a>
+              <a href={`${home}#servicios`} onClick={closeMenu}>Servicios</a>
             </li>
             <li>
-              <a href="#nosotros" onClick={closeMenu}>Nosotros</a>
+              <a href={`${home}#nosotros`} onClick={closeMenu}>Nosotros</a>
             </li>
             <li>
               <a href="#contacto" onClick={closeMenu}>Contacto</a>
             </li>
           </ul>
-          <button
-            type="button"
-            className="navbar__cta"
-            onClick={handleBookingClick}
-          >
-            Reservar hora
-          </button>
+          {isLanding ? (
+            <button
+              type="button"
+              className="navbar__cta"
+              onClick={handleBookingClick}
+            >
+              Reservar hora
+            </button>
+          ) : (
+            <Link to="/reservar" className="navbar__cta navbar__cta--link" onClick={closeMenu}>
+              Reservar hora
+            </Link>
+          )}
         </nav>
       </div>
     </header>

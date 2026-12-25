@@ -1,4 +1,6 @@
+import { Link } from 'react-router-dom'
 import { CLINIC_ADDRESS, CLINIC_MAPS_URL } from '../config/clinic'
+import { LEGAL_LINKS } from '../data/legal'
 import './Footer.css'
 
 const PHONE_DISPLAY = '+56 9 7283 6396'
@@ -54,9 +56,16 @@ function Footer({ onOpenBooking }) {
             <p className="footer__lead">Escríbenos por WhatsApp o llámanos para reservar tu hora.</p>
           </div>
           <div className="footer__actions">
-            <button type="button" className="footer__button footer__button--book" onClick={onOpenBooking}>
-              Reservar hora
-            </button>
+            {/* Sin onOpenBooking (páginas legales) no hay modal: se va a /reservar. */}
+            {onOpenBooking ? (
+              <button type="button" className="footer__button footer__button--book" onClick={onOpenBooking}>
+                Reservar hora
+              </button>
+            ) : (
+              <Link to="/reservar" className="footer__button footer__button--book">
+                Reservar hora
+              </Link>
+            )}
             <ExternalTextLink href={WHATSAPP_URL} className="footer__button footer__button--outline">
               WhatsApp
             </ExternalTextLink>
@@ -108,6 +117,17 @@ function Footer({ onOpenBooking }) {
         <div className="footer__bottom">
           <p>© 2026 Pasos Saludables</p>
           <p>Desarrollado por Danelegan</p>
+          <nav aria-label="Información legal">
+            <ul className="footer__legal">
+              {LEGAL_LINKS.map(({ path, label }) => (
+                <li key={path}>
+                  <Link to={path} className="footer__legal-link">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </div>
     </footer>

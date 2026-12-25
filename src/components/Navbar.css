@@ -86,6 +86,15 @@
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
+/* Fuera de la landing es un enlace a /reservar: mismo aspecto que el botón. */
+.navbar__cta--link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
 .navbar__cta:hover {
   background-color: var(--color-primary-strong);
   border-color: var(--color-primary-strong);
