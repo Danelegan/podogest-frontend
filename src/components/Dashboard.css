@@ -175,7 +175,8 @@
 
 /* Nombres cortos solo en pantallas angostas: con la pestaña "Resumen" los
    cuatro nombres largos no caben a 360px. En computador no cambia nada. */
-.dashboard__tab-short {
+.dashboard__tab-short,
+.dashboard__tab-icon {
   display: none;
 }
 
@@ -188,9 +189,68 @@
     display: inline;
   }
 
+  /* Celular: las pestañas son una barra fija abajo. z-index bajo el menú de
+     estado (150) y los diálogos (1000). */
+  .dashboard {
+    --tabbar-height: 4.25rem;
+  }
+
+  .dashboard__tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 100;
+    gap: 0;
+    box-sizing: border-box;
+    width: auto;
+    margin: 0;
+    padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom, 0px));
+    overflow: visible;
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-bar);
+  }
+
   .dashboard__tab {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-width: 0;
     min-height: var(--control-height);
-    padding: 0 var(--space-2);
+    padding: var(--space-1) 0;
+    font-size: var(--text-xs);
+  }
+
+  .dashboard__tab-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 1.75rem;
+    border-radius: var(--radius-pill);
+    transition: background-color var(--duration) var(--ease), transform var(--duration) var(--ease);
+  }
+
+  .dashboard__tab--active,
+  .dashboard__tab--active:hover {
+    background: transparent;
+    color: var(--color-bg-deep);
+  }
+
+  .dashboard__tab--active .dashboard__tab-icon {
+    background: var(--color-bg-deep);
+    color: var(--color-on-primary);
+    transform: scale(1.15);
+  }
+}
+
+@media (max-width: 600px) and (prefers-reduced-motion: reduce) {
+  .dashboard__tab--active .dashboard__tab-icon {
+    transform: none;
   }
 }
 
@@ -942,6 +1002,22 @@
   .dashboard__action--danger {
     border-color: var(--color-border);
     color: var(--color-danger);
+  }
+}
+
+/* Espacio para la barra inferior: el final de la página, el foco al tabular y
+   el aviso de recarga quedan por encima de ella. */
+@media (max-width: 600px) {
+  .dashboard {
+    padding-bottom: calc(var(--tabbar-height) + var(--space-6) + env(safe-area-inset-bottom, 0px));
+  }
+
+  html:has(.dashboard) {
+    scroll-padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:has(.dashboard) .app-reload-notice {
+    bottom: calc(4.25rem + var(--space-2) + env(safe-area-inset-bottom, 0px));
   }
 }
 
