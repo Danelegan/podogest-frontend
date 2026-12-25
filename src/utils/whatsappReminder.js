@@ -1,9 +1,9 @@
-// Recordatorio de una cita por WhatsApp: solo arma el enlace a wa.me, no envía
+// Recordatorio de una cita por WhatsApp: solo arma el enlace a WhatsApp, no envía
 // nada. El mensaje no lleva servicio, diagnóstico ni otros datos de salud.
 import { hasStarted } from './appointmentStatus'
 import { formatWeekdayDate } from './schedule'
 
-// Teléfono escrito a mano -> dígitos para wa.me, o null si no es seguro a quién
+// Teléfono escrito a mano -> dígitos para WhatsApp, o null si no es seguro a quién
 // se le escribiría.
 // - Sin "+": solo celulares chilenos, "9XXXXXXXX" o "569XXXXXXXX".
 // - Con "+56": 56 y 9 dígitos. Con otro "+": número extranjero, tal cual.
@@ -33,9 +33,18 @@ export function reminderLink(appointment, now) {
   if (!number) return null
 
   const [firstName] = String(appointment.patient_name ?? '').trim().split(/\s+/)
-  const message =
-    `Hola${firstName ? ` ${firstName}` : ''}, le recordamos su hora en Pasos Saludables ` +
-    `el ${formatWeekdayDate(date)} a las ${time.slice(0, 5)}. ¿Nos confirma su asistencia?`
+  // Los saltos de línea son parte del mensaje; *…* es negrita en WhatsApp.
+  const message = [
+    `Hola${firstName ? ` ${firstName}` : ''} 👋`,
+    '',
+    'Le recordamos su hora en *Pasos Saludables* 🦶',
+    '',
+    `📅 ${formatWeekdayDate(date)}`,
+    `🕐 ${time.slice(0, 5)}`,
+    '',
+    '¿Nos confirma su asistencia? ✅',
+    '¡Le esperamos! 😊',
+  ].join('\n')
 
-  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`
+  return `https://api.whatsapp.com/send?phone=${number}&text=${encodeURIComponent(message)}`
 }
