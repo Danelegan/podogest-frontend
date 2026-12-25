@@ -1,0 +1,342 @@
+.reviews,
+.reviews *,
+.reviews *::before,
+.reviews *::after {
+  box-sizing: border-box;
+}
+
+/* Colores y tipografía desde los tokens de :root (index.css). */
+.reviews {
+  /* Propios de esta sección. Los círculos dan ≥ 4.5:1 con la inicial blanca. */
+  --reviews-font: 'Figtree', var(--font-ui);
+  --reviews-star: #f5b301;
+  --reviews-star-empty: #d5d9e0;
+  --reviews-slide: 450ms cubic-bezier(0.22, 0.8, 0.3, 1);
+
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--reviews-font);
+  letter-spacing: normal;
+  padding: 5rem 1.5rem;
+}
+
+.reviews__container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.reviews__header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.reviews__title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--reviews-font);
+  font-size: clamp(28px, 2vw + 20px, 38px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+
+.reviews__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.reviews__rating {
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-text);
+}
+
+.reviews__count {
+  font-size: 17px;
+  color: var(--color-text-muted);
+}
+
+/* ---------- Estrellas ---------- */
+
+.reviews__stars {
+  --star-size: 1.1rem;
+  display: inline-flex;
+  gap: 2px;
+  color: var(--reviews-star);
+}
+
+.reviews__summary .reviews__stars {
+  --star-size: 1.5rem;
+}
+
+.reviews__star {
+  position: relative;
+  width: var(--star-size);
+  height: var(--star-size);
+}
+
+.reviews__star svg {
+  display: block;
+  width: var(--star-size);
+  height: var(--star-size);
+}
+
+.reviews__star-outline {
+  color: var(--reviews-star-empty);
+  fill: currentColor;
+}
+
+.reviews__star-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+}
+
+/* ---------- Fila deslizable ---------- */
+
+/* La tarjeta ocupa menos que el ancho: la siguiente asoma. */
+.reviews__track {
+  position: relative; /* referencia de offsetLeft para los botones */
+  display: flex;
+  align-items: flex-start; /* cada tarjeta mide lo que su texto */
+  gap: var(--space-4);
+  margin: 0 calc(var(--space-1) * -1);
+  padding: var(--space-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--space-1);
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.reviews__track::-webkit-scrollbar {
+  display: none;
+}
+
+.reviews__item {
+  flex: 0 0 calc((100% - 3 * var(--space-4)) / 3.25);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.reviews__card {
+  padding: var(--space-5);
+  border-radius: 16px;
+  background: var(--color-bg);
+}
+
+/* El efecto va en la tarjeta y no en el <li>: así el tamaño que mide el
+   observador y el punto de scroll-snap no cambian. */
+@media (prefers-reduced-motion: no-preference) {
+  .reviews__card {
+    transition: transform var(--reviews-slide), opacity var(--reviews-slide);
+  }
+
+  .reviews__item--away .reviews__card {
+    opacity: 0.5;
+    transform: scale(0.92);
+  }
+}
+
+.reviews__author {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.reviews__initial {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  color: var(--color-on-primary);
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.reviews__initial--1 { background: #a8446b; }
+.reviews__initial--2 { background: #00796b; }
+.reviews__initial--3 { background: #5c6bc0; }
+.reviews__initial--4 { background: #b3541e; }
+.reviews__initial--5 { background: #455a64; }
+.reviews__initial--6 { background: #7b4fa3; }
+
+.reviews__name {
+  margin: 0 0 var(--space-1);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.reviews__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+.reviews__date {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
+.reviews__text {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.reviews__text--open {
+  display: block;
+}
+
+.reviews__more {
+  min-height: var(--control-height);
+  margin-bottom: calc(var(--space-3) * -1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary-strong);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reviews__more:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Botones ---------- */
+
+.reviews__controls {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.reviews__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 1px solid var(--color-border-input);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-bg-deep);
+  cursor: pointer;
+}
+
+.reviews__arrow:hover {
+  border-color: var(--color-bg-deep);
+}
+
+.reviews__arrow[aria-disabled='true'] {
+  border-color: var(--color-border);
+  background: transparent;
+  color: var(--color-border-input);
+  cursor: default;
+}
+
+.reviews__maps {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  margin-top: var(--space-5);
+  padding: 14px 26px;
+  border: 2px solid var(--color-bg-deep);
+  border-radius: var(--radius-sm);
+  color: var(--color-bg-deep);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.reviews__maps:hover {
+  background: var(--color-bg-deep);
+  color: var(--color-on-primary);
+}
+
+.reviews__arrow:focus-visible,
+.reviews__more:focus-visible,
+.reviews__track:focus-visible,
+.reviews__maps:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.reviews__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Tablet y móvil ---------- */
+
+@media (max-width: 1024px) {
+  .reviews {
+    padding: 4rem 1.5rem;
+  }
+
+  .reviews__item {
+    flex-basis: calc((100% - 2 * var(--space-4)) / 2.2);
+  }
+}
+
+/* En el celular se desliza con el dedo: sin botones. */
+@media (max-width: 768px) {
+  .reviews {
+    padding: 3rem 1rem;
+  }
+
+  .reviews__controls {
+    display: none;
+  }
+
+  .reviews__item {
+    flex-basis: 85%;
+  }
+
+  /* Para que la fecha quepa junto a las estrellas desde 360 px. */
+  .reviews__card {
+    padding: var(--space-4);
+  }
+
+  .reviews__card .reviews__stars {
+    --star-size: 0.95rem;
+  }
+
+  .reviews__meta {
+    column-gap: 6px;
+  }
+
+  .reviews__maps {
+    width: 100%;
+  }
+}
