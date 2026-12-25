@@ -6,6 +6,7 @@ import { clinicNow } from '../utils/clinicDate'
 import { spokenClosedReason } from '../utils/closedDays'
 import { formatWeekdayDate } from '../utils/schedule'
 import { StatusControl } from './StatusBadge'
+import WhatsAppReminder from './WhatsAppReminder'
 import './DailyAgenda.css'
 
 // Panel keys stored as service_type; site services arrive as their title.
@@ -114,6 +115,11 @@ function AppointmentCard({
               Nueva atención
             </button>
           )}
+          <WhatsAppReminder
+            appointment={appointment}
+            now={now}
+            className="daily-agenda__action daily-agenda__action--secondary"
+          />
         </div>
       )}
 

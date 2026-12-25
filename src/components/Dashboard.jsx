@@ -9,6 +9,7 @@ import ClosedDaysPanel from './ClosedDaysPanel'
 import EarningsCard from './EarningsCard'
 import ManualAttentionModal from './ManualAttentionModal'
 import OtherDayView from './OtherDayView'
+import WhatsAppReminder from './WhatsAppReminder'
 import WeeklySummary from './WeeklySummary'
 import API_BASE_URL from '../config/api'
 import useClinicClock from '../hooks/useClinicClock'
@@ -1099,6 +1100,12 @@ function Dashboard() {
                                           Nueva atención
                                         </button>
                                       )}
+                                      <WhatsAppReminder
+                                        appointment={appointment}
+                                        now={now}
+                                        className="dashboard__action dashboard__action--secondary"
+                                        iconSize={14}
+                                      />
                                       <button
                                         type="button"
                                         className="dashboard__action dashboard__action--danger"
