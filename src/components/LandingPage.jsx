@@ -5,6 +5,7 @@ import HeroSection from './HeroSection'
 import DiagnosisSection from './DiagnosisSection'
 import ServicesSection from './ServicesSection'
 import AboutSection from './AboutSection'
+import ReviewsSection from './ReviewsSection'
 import BookingModal from './BookingModal'
 import Footer from './Footer'
 
@@ -58,6 +59,7 @@ function LandingPage({ openBookingOnLoad = false }) {
       <DiagnosisSection onRequestService={requestService} />
       <ServicesSection onRequestService={requestService} />
       <AboutSection onOpenBooking={openBookingModal} />
+      <ReviewsSection />
       <BookingModal
         key={bookingKey}
         isOpen={isModalOpen}

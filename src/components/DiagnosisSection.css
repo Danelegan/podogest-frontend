@@ -1,5 +1,5 @@
-/* Banda del diagnóstico, entre el inicio y los servicios. Solo colores de
-   :root (index.css); las medidas siguen las del hero. */
+/* Diagnóstico, entre el inicio y los servicios. Fondo crema para cortar con el
+   azul del hero y el blanco de Servicios. Solo colores de :root (index.css). */
 .diagnosis,
 .diagnosis *,
 .diagnosis *::before,
@@ -8,352 +8,230 @@
 }
 
 .diagnosis {
-  /* Tono propio, más oscuro que el hero arriba y verde petróleo abajo. */
-  --diagnosis-top: var(--color-bg-deeper);
-  --diagnosis-end: color-mix(in srgb, var(--color-bg-deeper) 70%, var(--color-success-strong));
-  --diagnosis-next: var(--color-surface); /* fondo de .services */
-  --diagnosis-fade: clamp(7.5rem, 11vw, 10rem); /* degradado inferior */
-  --diagnosis-rings-top: 260px; /* cuánto sobresalen los anillos por arriba */
-  position: relative;
-  isolation: isolate;
-  overflow: hidden; /* recorta los anillos del fondo */
-  /* border-box: bajo la línea superior va el tono de arriba, no el de abajo. */
-  background: linear-gradient(165deg, var(--diagnosis-top) 0%, var(--diagnosis-end) 100%) border-box;
-  border-top: 1px solid color-mix(in srgb, var(--color-on-dark-soft) 15%, transparent);
-  color: var(--color-on-dark-soft);
+  /* Alto del video; el mínimo deja sitio a la etiqueta y al botón de pausa. */
+  --diagnosis-media-height: clamp(22rem, 75vh, 600px);
+  --diagnosis-media-radius: 16px;
+  --diagnosis-media-shadow: 0 20px 48px color-mix(in srgb, var(--color-bg-deeper) 16%, transparent);
+  --diagnosis-media-inset: 1.25rem; /* etiqueta y botón, a salvo de la curva */
+  background: var(--color-bg-warm);
+  color: var(--color-text);
   font-family: var(--font-ui);
   text-align: left;
-  /* El contenido termina antes de que empiece el degradado. */
-  padding: 4.5rem 1.5rem calc(var(--diagnosis-fade) + 1rem);
-}
-
-/* Empalme con la sección siguiente. Parte transparente para fundirse con la
-   diagonal sin escalón, pasa por su tono final y llega al fondo de Servicios. */
-.diagnosis::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: auto 0 0;
-  height: var(--diagnosis-fade);
-  pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--diagnosis-end) 0%, transparent),
-    var(--diagnosis-end) 22%,
-    color-mix(in srgb, var(--diagnosis-end) 94%, var(--diagnosis-next)) 35%,
-    color-mix(in srgb, var(--diagnosis-end) 80%, var(--diagnosis-next)) 49%,
-    color-mix(in srgb, var(--diagnosis-end) 55%, var(--diagnosis-next)) 63%,
-    color-mix(in srgb, var(--diagnosis-end) 28%, var(--diagnosis-next)) 78%,
-    color-mix(in srgb, var(--diagnosis-end) 9%, var(--diagnosis-next)) 90%,
-    var(--diagnosis-next)
-  );
-}
-
-/* Anillos tenues arriba a la derecha. */
-.diagnosis::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  top: calc(var(--diagnosis-rings-top) * -1);
-  right: -220px;
-  width: 560px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: repeating-radial-gradient(
-    circle closest-side,
-    transparent 0 43px,
-    color-mix(in srgb, var(--color-success-brand) 16%, transparent) 43px 44px
-  );
-  /* Aparecen de a poco desde el borde con el hero, sin cortarse en seco. En la
-     máscara solo importa la opacidad, no el color. */
-  mask-image: linear-gradient(
-    transparent var(--diagnosis-rings-top),
-    var(--color-bg-deeper) calc(var(--diagnosis-rings-top) + 120px)
-  );
+  padding: 4.5rem 1.5rem;
+  scroll-margin-top: 5rem; /* navbar sticky */
 }
 
 .diagnosis__container {
-  max-width: 1100px;
+  max-width: 1280px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); /* título · video · texto */
   align-items: center;
-  gap: 4rem;
+  gap: clamp(2rem, 4vw, 3.5rem);
 }
 
-/* ---------- Ilustración y ticket ---------- */
+/* ---------- Imagen ---------- */
 
 .diagnosis__visual {
   position: relative;
-  width: 100%;
-  max-width: 440px;
   justify-self: center;
-  padding-bottom: 1rem;
+  width: min(40vw, calc(var(--diagnosis-media-height) * 4 / 5));
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: var(--diagnosis-media-radius);
+  box-shadow: var(--diagnosis-media-shadow);
+  background: var(--color-border-warm); /* mientras carga la foto */
 }
 
-.diagnosis__art {
+.diagnosis__media {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  height: auto;
-  fill: none;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
 }
 
-.diagnosis__art * {
-  vector-effect: non-scaling-stroke; /* línea fina a cualquier tamaño */
+/* El clip aparece sobre la foto recién cuando empieza a moverse. */
+.diagnosis__clip {
+  opacity: 0;
+  transition: opacity 400ms ease;
 }
 
-.diagnosis__disc {
-  fill: color-mix(in srgb, var(--color-primary) 22%, transparent);
+.diagnosis__clip--on {
+  opacity: 1;
 }
 
-.diagnosis__ring {
-  stroke: color-mix(in srgb, var(--color-success-brand) 32%, transparent);
-}
-
-.diagnosis__lines {
-  stroke: var(--color-on-dark-soft);
-}
-
-.diagnosis__levels {
-  opacity: 0.55;
-}
-
-.diagnosis__accent {
-  stroke: var(--color-success-brand);
-}
-
-.diagnosis__ticket {
+.diagnosis__tag {
   position: absolute;
-  left: 11%;
-  right: 11%;
-  bottom: 0;
-  padding: 1.5rem 1.6rem 1.25rem;
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-warm);
-  color: var(--color-text);
-  box-shadow: 0 18px 36px color-mix(in srgb, var(--color-bg-deeper) 55%, transparent);
-  transform: rotate(-3deg);
-}
-
-/* Borde punteado interior. */
-.diagnosis__ticket::before {
-  content: '';
-  position: absolute;
-  inset: 0.5rem;
-  border: 1px dashed var(--color-border-input);
-  border-radius: var(--radius-sm);
-  pointer-events: none;
-}
-
-.diagnosis__ticket-top {
+  left: var(--diagnosis-media-inset);
+  bottom: var(--diagnosis-media-inset);
   display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  color: var(--color-text-muted); /* 5.10:1 */
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  line-height: 1.4;
-  text-transform: uppercase;
-}
-
-.diagnosis__ticket-name {
-  margin-top: 0.75rem;
-  font-size: 0.95rem;
+  align-items: center;
+  min-height: var(--control-height); /* a la par del botón de pausa */
+  margin: 0;
+  padding: 0 1.1rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-success-strong);
+  color: var(--color-surface); /* 6.7:1 */
+  font-size: 1.1rem;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.2;
 }
 
-.diagnosis__ticket-price {
-  font-family: var(--font-display);
-  font-size: 3.4rem;
-  font-weight: 500;
-  line-height: 1.1;
-  color: var(--color-success-strong); /* 5.78:1 */
+.diagnosis__toggle {
+  position: absolute;
+  right: var(--diagnosis-media-inset);
+  bottom: var(--diagnosis-media-inset);
+  display: grid;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-bg-deeper) 78%, transparent);
+  color: var(--color-surface);
+  cursor: pointer;
+  transition: background-color var(--duration) ease;
+}
+
+.diagnosis__toggle:hover {
+  background: var(--color-bg-deeper);
+}
+
+/* Doble anillo: se distingue sobre zonas claras y oscuras de la imagen. */
+.diagnosis__toggle:focus-visible {
+  outline: 2px solid var(--color-surface);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--color-bg-deeper);
 }
 
 /* ---------- Texto ---------- */
 
 .diagnosis__title {
-  margin: 0 0 1.25rem;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-size: clamp(1.9rem, 2.8vw, 2.2rem); /* la pregunta cabe en dos líneas */
   font-weight: 500;
-  line-height: 1.12;
+  line-height: 1.15;
   letter-spacing: -0.01em;
-  color: var(--color-surface);
+  color: var(--color-text);
+  text-align: right;
   text-wrap: balance;
 }
 
-.diagnosis__title em {
-  font-style: italic;
-  color: var(--color-success-brand); /* 5.20:1 */
+.diagnosis__price {
+  display: block;
+  margin-top: 0.75rem;
+  color: var(--color-success-strong); /* 5.78:1 */
+  font-size: clamp(3.2rem, 5vw, 4.1rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .diagnosis__text {
   max-width: 46ch;
-  font-size: 1.1rem;
+  font-size: 1.2rem;
   line-height: 1.6;
-}
-
-/* Línea fina con un pulso a la izquierda. */
-.diagnosis__rule {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 24px;
-  margin: 1.5rem 0 1rem;
-  overflow: hidden;
-  /* Fuera de la pantalla el navegador no la dibuja ni la anima. */
-  content-visibility: auto;
-}
-
-.diagnosis__rule svg {
-  flex-shrink: 0;
-  fill: none;
-  stroke: var(--color-success-brand);
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.diagnosis__rule::after {
-  content: '';
-  flex: 1;
-  height: 3px;
-  background: color-mix(in srgb, var(--color-success-brand) 45%, transparent);
-}
-
-/* El latido en movimiento solo existe si se admite animación. */
-.diagnosis__sweep {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .diagnosis__beat-still {
-    display: none;
-  }
-
-  /* Línea base apenas visible, de lado a lado. */
-  .diagnosis__rule::after {
-    background: color-mix(in srgb, var(--color-success-brand) 28%, transparent);
-  }
-
-  /* Ocupa todo el ancho para que 100% de desplazamiento sea la línea entera;
-     el trazo mide siempre lo mismo y no se deforma. */
-  .diagnosis__sweep {
-    display: block;
-    position: absolute;
-    inset: 0;
-    color: var(--color-success-brand);
-    animation: diagnosis-beat 2.8s linear infinite;
-  }
-
-  .diagnosis__sweep svg {
-    display: block;
-    fill: none;
-    stroke-width: 5;
-    stroke-linejoin: round;
-  }
-}
-
-@keyframes diagnosis-beat {
-  from {
-    transform: translateX(-140px); /* ancho del trazo */
-  }
-
-  to {
-    transform: translateX(100%);
-  }
+  text-wrap: balance; /* sin palabras solas al final */
 }
 
 .diagnosis__terms {
-  max-width: 52ch;
-  color: var(--color-surface);
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.6;
+  max-width: 34rem;
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: 1.1rem;
+  line-height: 1.55;
+  text-wrap: balance;
 }
 
 .diagnosis__book {
   min-height: 48px;
-  margin-top: 1.75rem;
-  padding: 0 1.75rem;
-  border: 1px solid var(--color-surface);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-primary); /* 5.06:1 */
+  margin-top: 2rem;
+  padding: 0 2rem;
+  border: 1px solid var(--color-bg-deep);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-deep);
+  color: var(--color-surface); /* 11.8:1 */
   font-family: inherit;
-  font-size: 1rem;
+  font-size: 1.05rem;
   font-weight: 600;
   letter-spacing: inherit;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color var(--duration) ease, border-color var(--duration) ease;
 }
 
 .diagnosis__book:hover {
-  background: var(--color-primary-soft);
-  border-color: var(--color-primary-soft);
-  color: var(--color-primary-strong); /* 5.92:1 */
+  background: var(--color-bg-deeper);
+  border-color: var(--color-bg-deeper);
 }
 
 .diagnosis__book:focus-visible {
-  outline: 2px solid var(--color-surface);
+  outline: var(--focus-ring);
   outline-offset: 3px;
 }
 
-@media (max-width: 768px) {
-  .diagnosis {
-    --diagnosis-fade: 6rem;
-    --diagnosis-rings-top: 300px;
-    padding: 2.5rem 1rem calc(var(--diagnosis-fade) + 1rem);
+/* Tres columnas más angostas: el texto del botón sigue en una línea. */
+@media (min-width: 1025px) and (max-width: 1200px) {
+  .diagnosis__book {
+    padding: 0 0.75rem;
   }
+}
 
-  .diagnosis::before {
-    right: -300px;
+/* Una columna centrada: título, video, texto y botón. */
+@media (max-width: 1024px) {
+  .diagnosis {
+    padding-block: 3.5rem;
   }
 
   .diagnosis__container {
     grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
+    gap: 2.25rem;
   }
 
   .diagnosis__visual {
-    max-width: 300px;
+    width: min(100%, calc(var(--diagnosis-media-height) * 4 / 5));
   }
 
-  .diagnosis__ticket {
-    left: 9%;
-    right: 9%;
-    padding: 1.15rem 1.15rem 0.9rem;
+  .diagnosis__title,
+  .diagnosis__content {
+    text-align: center;
   }
 
-  .diagnosis__ticket-top {
-    letter-spacing: 0.06em;
+  .diagnosis__text,
+  .diagnosis__terms {
+    margin-inline: auto;
   }
+}
 
-  .diagnosis__ticket-name {
-    margin-top: 0.45rem;
-    font-size: 0.85rem;
-  }
-
-  .diagnosis__ticket-price {
-    font-size: 2.4rem;
+@media (max-width: 768px) {
+  .diagnosis {
+    padding: 2.5rem 1rem 3rem;
   }
 
   .diagnosis__text {
     font-size: 1.05rem;
   }
 
+  .diagnosis__terms {
+    font-size: 1rem;
+  }
+
   .diagnosis__book {
     width: 100%;
+    max-width: 34rem; /* como el texto */
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .diagnosis__clip,
+  .diagnosis__toggle,
   .diagnosis__book {
     transition: none;
   }
