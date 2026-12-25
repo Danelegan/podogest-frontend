@@ -20,7 +20,7 @@ export const LEGAL_PAGES = {
     title: 'Política de privacidad',
     metaTitle: 'Política de privacidad · Pasos Saludables',
     description:
-      'Cómo Podología Clínica Pasos Saludables trata sus datos personales y cómo ejercer sus derechos según la Ley 21.719.',
+      'Cómo Podología Clínica Pasos Saludables trata sus datos personales y cómo ejercer sus derechos según la Ley 19.628.',
   },
   cookies: {
     path: '/cookies',
