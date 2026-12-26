@@ -1,6 +1,7 @@
 // Genera las capturas y el recorrido en GIF del README.
 //
-//   npm run capturas
+//   npm run capturas                    (todo)
+//   npm run capturas -- escritorio      (solo una parte: escritorio, movil o gif)
 //
 // Requisitos:
 //   - `npm run dev` corriendo en http://localhost:5173 (el único origen que se abre).
@@ -8,6 +9,14 @@
 //   - Cuenta de demostración en `.env.capturas` (ignorado por git):
 //       CAPTURAS_USUARIO=...
 //       CAPTURAS_CLAVE=...
+//       CAPTURAS_CLAVE_GANANCIAS=...   (opcional: clave de Ganancias del backend local;
+//                                       sin ella los montos salen bloqueados)
+//   - Google Chrome o Microsoft Edge instalado: el Chromium de Playwright no reproduce
+//     el video (H.264) del diagnóstico y en su lugar se vería la foto.
+//
+// El panel se captura con el reloj del navegador puesto a las 12:00 de hoy en Chile, para
+// que la agenda se vea igual a cualquier hora. El botón de WhatsApp solo sale en citas
+// de hoy pendientes o confirmadas después de esa hora.
 //
 // Seguridad: nunca captura producción. El script se niega a correr si
 // VITE_API_URL (en su entorno) no es local, y además bloquea toda petición del
@@ -77,20 +86,22 @@ if (process.env.VITE_API_URL !== undefined && !isLocalUrl(process.env.VITE_API_U
 function readCredentials() {
   let user = process.env.CAPTURAS_USUARIO
   let password = process.env.CAPTURAS_CLAVE
+  let earningsKey = process.env.CAPTURAS_CLAVE_GANANCIAS
   const file = join(ROOT, '.env.capturas')
-  if ((!user || !password) && existsSync(file)) {
+  if ((!user || !password || !earningsKey) && existsSync(file)) {
     for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
-      const match = /^\s*(CAPTURAS_USUARIO|CAPTURAS_CLAVE)\s*=\s*(.*?)\s*$/.exec(line)
+      const match = /^\s*(CAPTURAS_USUARIO|CAPTURAS_CLAVE|CAPTURAS_CLAVE_GANANCIAS)\s*=\s*(.*?)\s*$/.exec(line)
       if (!match) continue
       const value = match[2].replace(/^(['"])(.*)\1$/, '$2')
       if (match[1] === 'CAPTURAS_USUARIO') user ||= value
-      else password ||= value
+      else if (match[1] === 'CAPTURAS_CLAVE') password ||= value
+      else earningsKey ||= value
     }
   }
   if (!user || !password) {
     fail('Faltan CAPTURAS_USUARIO y CAPTURAS_CLAVE (cuenta de demostración local). Ponlos en .env.capturas.')
   }
-  return { user, password }
+  return { user, password, earningsKey }
 }
 
 // ---------- Utilidades de página ----------
@@ -188,6 +199,88 @@ async function go(page, path) {
   assertNoLeak()
 }
 
+// Baja hasta una sección (bajo el menú fijo) y espera a que terminen de entrar sus
+// elementos y de cargar las imágenes que se ven. Con `alignEnd`, si la sección cabe
+// entera, queda pegada abajo y no asoma la siguiente.
+async function showSection(page, selector, { alignEnd = false } = {}) {
+  await page.locator(selector).waitFor()
+  await page.evaluate(([target, toEnd]) => {
+    const menu = document.querySelector('.navbar')?.getBoundingClientRect().height ?? 0
+    const rect = document.querySelector(target).getBoundingClientRect()
+    const fits = rect.height <= window.innerHeight - menu
+    const offset = toEnd && fits ? rect.bottom - window.innerHeight : rect.top - menu
+    window.scrollTo({ top: window.scrollY + offset, behavior: 'instant' })
+  }, [selector, alignEnd])
+  await waitForVisibleContent(page)
+}
+
+async function waitForVisibleContent(page) {
+  await settle(page, 400)
+  await page
+    .waitForFunction(
+      () => {
+        const inView = (el) => {
+          const { top, bottom, left, right, height } = el.getBoundingClientRect()
+          const visible = Math.min(bottom, innerHeight) - Math.max(top, 0)
+          return right > 0 && left < innerWidth && visible > 0 && visible >= height / 2
+        }
+        const imagesReady = [...document.images].filter(inView).every((img) => img.complete && img.naturalWidth > 0)
+        return imagesReady && ![...document.querySelectorAll('.reveal')].some(inView)
+      },
+      null,
+      { timeout: 10000 },
+    )
+    .catch(() => fail('Hay imágenes o animaciones de la página que no terminaron de cargar.'))
+}
+
+async function showDiagnosis(page) {
+  await showSection(page, '#diagnostico')
+  // El video reemplaza a la foto solo cuando ya se está reproduciendo.
+  await page
+    .waitForFunction(() => {
+      const clip = document.querySelector('.diagnosis__clip--on')
+      return clip && !clip.paused && clip.currentTime > 0.5
+    }, null, { timeout: 10000 })
+    .catch(() => console.warn('  ⚠ El video del diagnóstico no se reprodujo: se captura la foto.'))
+}
+
+// Pone el reloj del navegador a las 12:00 de hoy en Chile para las próximas páginas que
+// se abran. Solo desfasa Date: los temporizadores y las animaciones siguen igual.
+async function setPanelClock(page) {
+  const now = new Date()
+  const [hour, minute] = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(now).split(':').map(Number)
+  await page.addInitScript((offset) => {
+    const RealDate = Date
+    window.Date = class extends RealDate {
+      constructor(...args) {
+        super(...(args.length ? args : [RealDate.now() + offset]))
+      }
+      static now() {
+        return RealDate.now() + offset
+      }
+    }
+  }, (12 * 60 - hour * 60 - minute) * 60000)
+}
+
+// Desbloquea los montos con la clave de Ganancias. El desbloqueo se pierde al recargar.
+async function unlockEarnings(page, credentials) {
+  const field = page.locator('.earnings input[type="password"]')
+  if (!(await field.count())) return
+  if (!credentials.earningsKey) {
+    console.warn('  ⚠ Falta CAPTURAS_CLAVE_GANANCIAS: los montos se capturan bloqueados.')
+    return
+  }
+  await field.fill(credentials.earningsKey)
+  await page.locator('.earnings').getByRole('button', { name: 'Desbloquear' }).click()
+  await page
+    .locator('.earnings__total')
+    .waitFor({ timeout: 15000 })
+    .catch(() => fail('El backend local no aceptó CAPTURAS_CLAVE_GANANCIAS.'))
+  await waitForPanel(page)
+}
+
 async function login(page, credentials) {
   await go(page, '/login')
   await page.locator('input[name="username"]').fill(credentials.user)
@@ -219,27 +312,62 @@ async function openTab(page, name) {
 }
 
 // Deja las pestañas arriba para que la captura muestre el contenido y no solo el encabezado.
+// En celular las pestañas son una barra fija abajo: se sube lo que viene después de ellas.
 async function scrollToTabs(page) {
-  await page.evaluate(() => document.querySelector('.dashboard__tabs')?.scrollIntoView({ block: 'start' }))
+  await page.evaluate(() => {
+    const tabs = document.querySelector('.dashboard__tabs')
+    const isBar = getComputedStyle(tabs).position === 'fixed'
+    const target = isBar ? tabs.nextElementSibling : tabs
+    const top = target.getBoundingClientRect().top + window.scrollY - (isBar ? 16 : 0)
+    window.scrollTo({ top, behavior: 'instant' })
+  })
 }
 
-// Abre la reserva y elige el primer día y la primera hora disponibles.
+// Abre la reserva y elige el primer día que tenga horas y la primera hora disponible.
+// El día de hoy puede salir en el calendario aunque ya no le queden horas.
 async function pickSlot(page, { frame, beforeTime } = {}) {
   await go(page, '/reservar')
   await page.locator('.booking-modal').waitFor()
   await settle(page)
   await frame?.(4)
-  const day = page.locator('.slot-picker__day:not(.is-disabled):not(.is-closed):not(.is-empty)').first()
-  await day.waitFor({ timeout: 15000 }).catch(() => fail('El backend local no tiene días disponibles para reservar.'))
-  await day.click()
+  const days = page.locator('.slot-picker__day:not(.is-disabled):not(.is-closed):not(.is-empty)')
+  await days.first().waitFor({ timeout: 15000 }).catch(() => fail('El backend local no tiene días disponibles para reservar.'))
   const time = page.locator('.slot-picker__time:not([disabled])').first()
-  await time.waitFor({ timeout: 15000 }).catch(() => fail('El backend local no tiene horas disponibles ese día.'))
+  for (let index = 0; ; index++) {
+    if (index >= (await days.count())) fail('El backend local no tiene horas disponibles este mes.')
+    await days.nth(index).click()
+    if (await time.waitFor({ timeout: 3000 }).then(() => true, () => false)) break
+    await page.locator('.booking-modal__back').click()
+    await days.first().waitFor()
+  }
   await settle(page, 500)
   await frame?.(4)
   await beforeTime?.()
   await time.click()
   await settle(page, 500)
   await frame?.(4)
+}
+
+// Último paso de la reserva con datos ficticios y las casillas marcadas. Nunca se envía.
+async function fillBooking(page) {
+  await page
+    .locator('.booking-modal__consents')
+    .waitFor({ timeout: 15000 })
+    .catch(() => fail('El backend local no entrega los textos legales: faltan las casillas de la reserva.'))
+  await page.locator('.booking-modal input[name="nombre"]').fill('Paciente de ejemplo')
+  await page.locator('.booking-modal input[name="telefono"]').fill('+56 9 0000 0000')
+  await page.locator('.booking-modal input[name="email"]').fill('paciente@ejemplo.cl')
+  await page.locator('.booking-modal select[name="motivo"]').selectOption({ index: 1 })
+  for (const box of await page.locator('.booking-modal__consent-input').all()) await box.check()
+  await page.evaluate(() => {
+    document.activeElement?.blur()
+    // Hasta el final del modal: a la vista quedan las casillas y el botón de confirmar.
+    for (let el = document.querySelector('.booking-modal__submit'); el; el = el.parentElement) {
+      if (el === document.body) break
+      el.scrollTop = el.scrollHeight
+    }
+  })
+  await settle(page, 400)
 }
 
 // ---------- Capturas PNG ----------
@@ -291,21 +419,47 @@ async function capturePublic(browser, prefix, device, storageState) {
   const page = await context.newPage()
 
   await go(page, '/')
+  await page.locator('.hero__day--loading').first().waitFor({ state: 'detached', timeout: 15000 })
+  await waitForVisibleContent(page)
   await shoot(page, `${prefix}-portada.png`)
 
-  await page.locator('#servicios').scrollIntoViewIfNeeded()
-  await page.evaluate(() => document.getElementById('servicios')?.scrollIntoView())
+  await showDiagnosis(page)
+  await shoot(page, `${prefix}-diagnostico.png`)
+
+  await showSection(page, '#servicios')
   await shoot(page, `${prefix}-servicios.png`)
+
+  await showSection(page, '.reviews', { alignEnd: true })
+  await shoot(page, `${prefix}-resenas.png`)
 
   // La captura muestra el calendario con el selector de horas, antes de elegir una.
   await pickSlot(page, { beforeTime: () => shoot(page, `${prefix}-reserva.png`) })
+  await fillBooking(page)
+  await shoot(page, `${prefix}-reserva-datos.png`)
+
+  for (const name of ['terminos', 'privacidad']) {
+    await go(page, `/${name}`)
+    await page
+      .locator('.legal__body')
+      .waitFor({ timeout: 15000 })
+      .catch(() => fail(`El backend local no entrega el texto de /${name}.`))
+    if (/\[(COMPLETAR|REVISAR)/.test(await page.locator('.legal__body').innerText())) {
+      console.warn(`  ⚠ El texto de /${name} en la base local es un borrador con partes sin completar.`)
+    }
+    await shoot(page, `${prefix}-${name}.png`)
+  }
 
   return { context, page }
 }
 
-async function capturePanel(page, prefix) {
+async function capturePanel(page, prefix, credentials) {
+  await setPanelClock(page)
   await go(page, '/dashboard?vista=agenda')
   await waitForPanel(page)
+  await unlockEarnings(page, credentials)
+  if (!(await page.locator('.daily-agenda .whatsapp-reminder').count())) {
+    console.warn('  ⚠ Hoy no hay citas por venir en la base local: la agenda sale sin el botón de WhatsApp.')
+  }
   await scrollToTabs(page)
   await shoot(page, `${prefix}-agenda.png`)
 
@@ -314,11 +468,15 @@ async function capturePanel(page, prefix) {
   await earnings.getByRole('button', { name: 'Mes' }).click().catch(() => {})
   await earnings.scrollIntoViewIfNeeded()
   await settle(page)
+  await assertNoPersonalData(page)
   await earnings.screenshot({ path: join(OUT_DIR, `${prefix}-ganancias.png`) })
   console.log(`  ✔ ${prefix}-ganancias.png`)
 
   await openTab(page, 'Todas las Citas')
   await shoot(page, `${prefix}-citas.png`)
+
+  await openTab(page, 'Días cerrados')
+  await shoot(page, `${prefix}-cerrados.png`)
 
   await openTab(page, 'Resumen')
   await shoot(page, `${prefix}-resumen.png`)
@@ -382,37 +540,48 @@ async function recordTour(browser, storageState, credentials) {
 
   // 1. Landing
   await go(page, '/')
-  await settle(page)
+  await waitForVisibleContent(page)
   await frame(6)
-  for (let i = 1; i <= 10; i++) {
-    await page.evaluate((step) => window.scrollTo({ top: step * 320 }), i)
-    await frame(1, 160)
-  }
+  await showDiagnosis(page)
+  await frame(8)
+  await showSection(page, '#servicios')
+  await frame(6)
+  await showSection(page, '.reviews', { alignEnd: true })
+  await frame(6)
   // 2. Reserva
   await pickSlot(page, { frame })
+  await fillBooking(page)
+  await frame(6)
   // 3. Panel (el usuario y la clave no se muestran: se escriben sin tomar cuadros)
+  await setPanelClock(page)
   await go(page, '/login')
+  await settle(page)
   await frame(3)
   await page.locator('input[name="username"]').fill(credentials.user)
   await page.locator('input[name="password"]').fill(credentials.password)
   await page.locator('button[type="submit"]').click()
   await page.waitForURL('**/dashboard**', { timeout: 15000 })
   await waitForPanel(page)
+  await unlockEarnings(page, credentials)
   await settle(page)
-  await frame(12)
+  await frame(6)
+  await scrollToTabs(page)
+  await frame(8)
   await openTab(page, 'Todas las Citas')
-  await frame(12)
+  await frame(8)
+  await openTab(page, 'Días cerrados')
+  await frame(6)
   await openTab(page, 'Resumen')
-  await frame(12)
+  await frame(8)
   await openTab(page, 'Vales')
-  await frame(12)
+  await frame(8)
   await openTab(page, /Agenda de hoy|Hoy/)
   const recordButton = page.locator('.daily-agenda__action').first()
   if (await recordButton.count()) {
     await recordButton.click()
     await page.locator('[role="dialog"][aria-labelledby="clinical-modal-title"]').waitFor({ timeout: 15000 })
     await settle(page)
-    await frame(12)
+    await frame(8)
   }
   assertNoLeak()
   await context.close()
@@ -450,9 +619,28 @@ function buildGif(frames, tmpFile) {
   return false
 }
 
+// Chrome o Edge traen H.264; el Chromium de Playwright queda como último recurso.
+async function launchBrowser() {
+  for (const channel of ['chrome', 'msedge']) {
+    try {
+      return await chromium.launch({ channel })
+    } catch {
+      // No está instalado: se prueba el siguiente.
+    }
+  }
+  console.warn('⚠ Sin Chrome ni Edge: el video del diagnóstico no se podrá reproducir.')
+  return chromium.launch()
+}
+
 // ---------- Principal ----------
 
+const PARTS = ['escritorio', 'movil', 'gif']
+
 async function main() {
+  const requested = process.argv.slice(2)
+  const unknown = requested.filter((part) => !PARTS.includes(part))
+  if (unknown.length) fail(`No existe la parte «${unknown.join(', ')}». Usa: ${PARTS.join(', ')}.`)
+  const parts = requested.length ? requested : PARTS
   const credentials = readCredentials()
 
   try {
@@ -463,7 +651,7 @@ async function main() {
 
   mkdirSync(OUT_DIR, { recursive: true })
   const work = mkdtempSync(join(tmpdir(), 'podogest-capturas-'))
-  const browser = await chromium.launch()
+  const browser = await launchBrowser()
 
   try {
     // Un solo inicio de sesión; el resto de los contextos reutilizan la sesión.
@@ -475,12 +663,14 @@ async function main() {
     await loginContext.close()
 
     for (const [prefix, device] of [['escritorio', DESKTOP], ['movil', MOBILE]]) {
+      if (!parts.includes(prefix)) continue
       console.log(`\nCapturas de ${prefix}`)
       const { context, page } = await capturePublic(browser, prefix, device, storageState)
-      await capturePanel(page, prefix)
+      await capturePanel(page, prefix, credentials)
       await context.close()
     }
 
+    if (!parts.includes('gif')) return
     console.log('\nRecorrido en GIF')
     const frames = await recordTour(browser, storageState, credentials)
     const step = Math.max(1, Math.round(frames.length / GIF_TARGET_FRAMES))

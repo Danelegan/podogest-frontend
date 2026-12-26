@@ -7,16 +7,22 @@ Frontend de **Podogest**, la aplicación de **Podología Clínica Pasos Saludabl
 
 ## Vista previa
 
-![Recorrido por el sitio público y el panel: portada, reserva de una hora y pestañas de agenda, citas, resumen y vales](docs/capturas/recorrido.gif)
+![Recorrido por el sitio público y el panel: portada, diagnóstico, servicios, reseñas, reserva de una hora y pestañas de agenda, citas, días cerrados, resumen y vales](docs/capturas/recorrido.gif)
 
 | Pantalla | Escritorio | Celular |
 |---|---|---|
 | Portada | <img src="docs/capturas/escritorio-portada.png" alt="Portada del sitio público de Pasos Saludables, en escritorio" width="420"> | <img src="docs/capturas/movil-portada.png" alt="Portada del sitio público de Pasos Saludables, en celular" width="140"> |
+| Diagnóstico | <img src="docs/capturas/escritorio-diagnostico.png" alt="Sección del diagnóstico podológico de $5.000 con el video de una revisión, en escritorio" width="420"> | <img src="docs/capturas/movil-diagnostico.png" alt="Sección del diagnóstico podológico de $5.000 con el video de una revisión, en celular" width="140"> |
 | Servicios | <img src="docs/capturas/escritorio-servicios.png" alt="Catálogo de servicios con sus precios, en escritorio" width="420"> | <img src="docs/capturas/movil-servicios.png" alt="Catálogo de servicios con sus precios, en celular" width="140"> |
+| Reseñas | <img src="docs/capturas/escritorio-resenas.png" alt="Reseñas de Google con su nota y las tarjetas de cada opinión, en escritorio" width="420"> | <img src="docs/capturas/movil-resenas.png" alt="Reseñas de Google con su nota y las tarjetas de cada opinión, en celular" width="140"> |
 | Reserva: selector de horas | <img src="docs/capturas/escritorio-reserva.png" alt="Modal de reserva con las horas disponibles de un día, en escritorio" width="420"> | <img src="docs/capturas/movil-reserva.png" alt="Modal de reserva con las horas disponibles de un día, en celular" width="140"> |
-| Agenda de hoy | <img src="docs/capturas/escritorio-agenda.png" alt="Pestaña Agenda de hoy del panel, en escritorio" width="420"> | <img src="docs/capturas/movil-agenda.png" alt="Pestaña Agenda de hoy del panel, en celular" width="140"> |
+| Reserva: datos y casillas | <img src="docs/capturas/escritorio-reserva-datos.png" alt="Último paso de la reserva con las casillas de términos y privacidad, en escritorio" width="420"> | <img src="docs/capturas/movil-reserva-datos.png" alt="Último paso de la reserva con las casillas de términos y privacidad, en celular" width="140"> |
+| Términos | <img src="docs/capturas/escritorio-terminos.png" alt="Página de términos y condiciones con su índice, en escritorio" width="420"> | <img src="docs/capturas/movil-terminos.png" alt="Página de términos y condiciones con su índice, en celular" width="140"> |
+| Privacidad | <img src="docs/capturas/escritorio-privacidad.png" alt="Página de política de privacidad con su índice, en escritorio" width="420"> | <img src="docs/capturas/movil-privacidad.png" alt="Página de política de privacidad con su índice, en celular" width="140"> |
+| Agenda de hoy | <img src="docs/capturas/escritorio-agenda.png" alt="Agenda de hoy con citas y el botón Recordar por WhatsApp, en escritorio" width="420"> | <img src="docs/capturas/movil-agenda.png" alt="Agenda de hoy con el botón Recordar por WhatsApp y la barra inferior de pestañas, en celular" width="140"> |
 | Ganancias | <img src="docs/capturas/escritorio-ganancias.png" alt="Tarjeta de ganancias del mes por medio de pago, en escritorio" width="420"> | <img src="docs/capturas/movil-ganancias.png" alt="Tarjeta de ganancias del mes por medio de pago, en celular" width="140"> |
 | Todas las citas | <img src="docs/capturas/escritorio-citas.png" alt="Lista de citas próximas con sus acciones, en escritorio" width="420"> | <img src="docs/capturas/movil-citas.png" alt="Lista de citas próximas con sus acciones, en celular" width="140"> |
+| Días cerrados | <img src="docs/capturas/escritorio-cerrados.png" alt="Pestaña Días cerrados con los próximos feriados, en escritorio" width="420"> | <img src="docs/capturas/movil-cerrados.png" alt="Pestaña Días cerrados con los próximos feriados, en celular" width="140"> |
 | Resumen semanal | <img src="docs/capturas/escritorio-resumen.png" alt="Resumen semanal con ganancias y asistencia, en escritorio" width="420"> | <img src="docs/capturas/movil-resumen.png" alt="Resumen semanal con ganancias y asistencia, en celular" width="140"> |
 | Ficha clínica | <img src="docs/capturas/escritorio-ficha.png" alt="Ficha clínica podológica con los datos del paciente, en escritorio" width="420"> | <img src="docs/capturas/movil-ficha.png" alt="Ficha clínica podológica con los datos del paciente, en celular" width="140"> |
 | Vales de regalo | <img src="docs/capturas/escritorio-vales.png" alt="Lista de vales de regalo con el código enmascarado, en escritorio" width="420"> | <img src="docs/capturas/movil-vales.png" alt="Lista de vales de regalo con el código enmascarado, en celular" width="140"> |
@@ -126,9 +132,12 @@ vercel.json           Cabeceras y reescritura a index.html
 
 `scripts/capturas.mjs` usa Playwright para generar los PNG (escritorio 1440×900 y celular 390×844, ambos a 2x) y `recorrido.gif` (menor a 3 MB) en `docs/capturas/`.
 
-1. Levanta el backend local en `http://127.0.0.1:8000` con datos de demostración y `npm run dev` en `http://localhost:5173`.
-2. Crea `.env.capturas` (ignorado por git) con `CAPTURAS_USUARIO` y `CAPTURAS_CLAVE`, una cuenta de demostración local.
-3. Ejecuta `npm run capturas`.
+1. Levanta el backend local en `http://127.0.0.1:8000` con datos de demostración y `npm run dev` en `http://localhost:5173`, con `VITE_API_URL=http://127.0.0.1:8000`. El backend necesita los vales activos (`VALES_ACTIVO=1`), los textos legales vigentes cargados y alguna cita de hoy pendiente o confirmada después de las 12:00 (para el botón de WhatsApp).
+2. Crea `.env.capturas` (ignorado por git) con `CAPTURAS_USUARIO` y `CAPTURAS_CLAVE`, una cuenta de demostración local. Con `CAPTURAS_CLAVE_GANANCIAS` (la clave de Ganancias de ese backend local) los montos salen desbloqueados; sin ella se capturan bloqueados.
+3. Ten instalado Google Chrome o Microsoft Edge: el Chromium de Playwright no reproduce el video del diagnóstico.
+4. Ejecuta `npm run capturas`, o solo una parte con `npm run capturas -- escritorio` (`escritorio`, `movil` o `gif`).
+
+El panel se captura con el reloj del navegador puesto a las 12:00 de hoy en Chile, para que la agenda se vea igual a cualquier hora.
 
 Solo abre `localhost:5173` y `127.0.0.1:8000`: se niega a correr si `VITE_API_URL` no es local y bloquea cualquier otra conexión, de modo que nunca captura producción. Antes de cada captura revisa que no quede un RUT, teléfono, correo o nombre real en pantalla. El GIF solo reemplaza al anterior si cabe en 3 MB, y el script no borra otros archivos de la carpeta.
 
