@@ -355,7 +355,9 @@
   color: var(--color-text-muted);
 }
 
-.clinical-card__icon {
+/* Con .clinical-overlay delante para ganarle al border-box de ".clinical-overlay *",
+   que dejaba el ícono en 2px. */
+.clinical-overlay .clinical-card__icon {
   flex-shrink: 0;
   box-sizing: content-box;
   width: 18px;
