@@ -601,7 +601,7 @@ function encodeGif(frames, file, { colors, delay }) {
 // Prueba combinaciones de menos a más compresión hasta caber en el límite.
 function buildGif(frames, tmpFile) {
   const attempts = [
-    { keepEvery: 1, colors: 128, lossy: 40 },
+    { keepEvery: 1, colors: 256, lossy: 40 },
     { keepEvery: 1, colors: 96, lossy: 80 },
     { keepEvery: 2, colors: 96, lossy: 80 },
     { keepEvery: 2, colors: 64, lossy: 120 },
