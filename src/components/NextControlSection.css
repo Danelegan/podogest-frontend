@@ -47,6 +47,8 @@
   cursor: not-allowed;
 }
 
+/* The section only holds the focus while a cancellation is repeated. */
+.next-control:focus,
 .next-control__message:focus {
   outline: none;
 }
