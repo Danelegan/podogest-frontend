@@ -9,6 +9,7 @@ import {
   overlapsBusySlot,
   parseBusySlots,
 } from '../utils/schedule'
+import { ClaveForm } from './Desbloqueo'
 import { StatusBadge } from './StatusBadge'
 import SlotPicker from './SlotPicker'
 import './NextControlSection.css'
@@ -26,6 +27,7 @@ const SCHEDULE_TIMEOUT_MESSAGE =
   'No se pudo confirmar si el control quedó agendado. Revisa la agenda antes de volver a intentarlo.'
 const CANCEL_TIMEOUT_MESSAGE =
   'No se pudo confirmar la cancelación. Revisa la agenda antes de volver a intentarlo.'
+const LOCKED_MESSAGE = 'Los cobros están protegidos. Escribe la clave para cancelar el control.'
 const CONNECTION_MESSAGE = 'No se pudo conectar con el servidor. Inténtalo de nuevo.'
 
 const EMPTY_DRAFT = { date: '', time: '' }
@@ -84,10 +86,27 @@ function NextControlSection({
   const [rejectedSlots, setRejectedSlots] = useState([])
   const [message, setMessage] = useState(null)
   const [isWorking, setIsWorking] = useState(false)
+  // Id of the control whose cancellation is waiting for the key (403
+  // montos_bloqueados), or null. The ref is what an unlock that arrives late
+  // checks: closing the prompt, or the record, must drop the cancellation.
+  const [lockedCancelId, setLockedCancelId] = useState(null)
+  const lockedCancelRef = useRef(null)
   const isSubmittingRef = useRef(false)
+  const sectionRef = useRef(null)
   const cancelButtonRef = useRef(null)
   const messageRef = useRef(null)
   const pendingFocusRef = useRef(null)
+
+  const setLockedCancel = (id) => {
+    lockedCancelRef.current = id
+    setLockedCancelId(id)
+  }
+  useEffect(
+    () => () => {
+      lockedCancelRef.current = null
+    },
+    [],
+  )
 
   const now = clinicNow()
   const today = now.date
@@ -142,6 +161,7 @@ function NextControlSection({
     isSubmittingRef.current = true
     setIsWorking(true)
     setMessage(null)
+    setLockedCancel(null)
     const timeout = new AbortController()
     const timeoutId = setTimeout(() => timeout.abort(), REQUEST_TIMEOUT_MS)
     try {
@@ -208,13 +228,14 @@ function NextControlSection({
       }
     })
 
-  const handleCancel = () => {
-    if (!control) return
+  const cancelControl = ({ afterUnlock = false } = {}) => {
     const when = describeSlot(control.appointment_date, control.appointment_time)
-    if (!window.confirm(`¿Cancelar el control del ${when}? La hora quedará libre en la agenda.`)) {
-      return
-    }
-    runRequest(async (signal) => {
+    return runRequest(async (signal) => {
+      // After the key prompt, a failure hands the focus back to the button.
+      const fail = (text) => {
+        showError(text)
+        if (afterUnlock) pendingFocusRef.current = 'cancel'
+      }
       try {
         const response = await authFetch(`${APPOINTMENTS_URL}${control.id}/`, {
           method: 'PATCH',
@@ -237,14 +258,52 @@ function NextControlSection({
           pendingFocusRef.current = 'message'
           return
         }
-        showError(
+        if (response.status === 403 && data?.code === 'montos_bloqueados') {
+          // Nothing was cancelled: ask for the key and repeat it after unlocking.
+          showError(collectMessages(data.detail).join(' ') || LOCKED_MESSAGE)
+          setLockedCancel(control.id)
+          return
+        }
+        fail(
           collectMessages(data).join(' ') ||
             `No se pudo cancelar el control (error ${response.status}). Inténtalo de nuevo.`,
         )
       } catch {
-        showError(signal.aborted ? CANCEL_TIMEOUT_MESSAGE : CONNECTION_MESSAGE)
+        fail(signal.aborted ? CANCEL_TIMEOUT_MESSAGE : CONNECTION_MESSAGE)
       }
     })
+  }
+
+  const handleCancel = () => {
+    if (!control) return
+    const when = describeSlot(control.appointment_date, control.appointment_time)
+    if (!window.confirm(`¿Cancelar el control del ${when}? La hora quedará libre en la agenda.`)) {
+      return
+    }
+    cancelControl()
+  }
+
+  // Already confirmed before the key was asked for: it is not asked again.
+  const handleUnlocked = () => {
+    if (control == null || lockedCancelRef.current !== control.id) return
+    // The key field goes away: keep the focus here while the request runs, or
+    // the record, which reloads its payments on unlock, would take it there.
+    sectionRef.current?.focus({ preventScroll: true })
+    cancelControl({ afterUnlock: true })
+  }
+
+  const closeUnlock = () => {
+    setLockedCancel(null)
+    setMessage(null)
+    cancelButtonRef.current?.focus()
+  }
+
+  const handleUnlockKeyDown = (event) => {
+    if (event.key !== 'Escape') return
+    // Closes the key prompt only, not the whole record behind it.
+    event.preventDefault()
+    event.stopPropagation()
+    closeUnlock()
   }
 
   const canSchedule = recordId != null && draft.time !== '' && !isWorking && !disabled
@@ -255,7 +314,7 @@ function NextControlSection({
   })()
 
   return (
-    <div className="next-control">
+    <div ref={sectionRef} className="next-control" tabIndex={-1}>
       {hasControl ? (
         <div className="next-control__booked">
           <p className="next-control__booked-text">
@@ -315,6 +374,14 @@ function NextControlSection({
           <p className="clinical-message clinical-message--error">{message.text}</p>
         )}
       </div>
+      {hasControl && lockedCancelId === control.id && (
+        <div className="unlock" onKeyDown={handleUnlockKeyDown}>
+          <ClaveForm autoFocus onDesbloqueado={handleUnlocked} />
+          <button type="button" className="unlock__btn" onClick={closeUnlock}>
+            Ahora no
+          </button>
+        </div>
+      )}
       <div role="status">
         {message?.kind === 'success' && (
           <p className="clinical-message clinical-message--success">{message.text}</p>
