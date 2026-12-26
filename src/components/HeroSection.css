@@ -1,21 +1,26 @@
-/* Tipografía desde los tokens globales de :root (index.css). El hero usa
-   un fondo azul profundo (--color-bg-deep, derivado de --color-primary), cercano al
-   azul marino del uniforme de la foto; sus colores sobre oscuro van aquí. */
+/* Hero: panel azul marino con las próximas horas libres y la foto hasta el
+   borde. Los colores sobre oscuro y el rosado (las costuras del uniforme) son
+   propios de esta sección. */
 .hero {
-  /* A medio camino entre el azul profundo y el marino del footer (≈ #162a4a). */
-  --hero-bg: color-mix(in srgb, var(--color-bg-deep) 50%, var(--color-bg-deeper));
-  --hero-text: #ffffff;                    /* ≈ 14:1 sobre --hero-bg */
-  --hero-text-soft: rgba(255, 255, 255, 0.84); /* > 9:1 */
-  --hero-line: rgba(255, 255, 255, 0.32);  /* bordes finos sobre oscuro */
-  --hero-focus: #ffffff;
-  --hero-home-bg: rgba(103, 172, 83, 0.16);
-  --hero-home-bg-hover: rgba(103, 172, 83, 0.26);
-  --hero-home-icon: #a8d898;               /* verde del logo aclarado */
+  --hero-bg: #10223c;
+  --hero-text: #ffffff;
+  --hero-text-soft: #b9c5da;               /* > 8:1 sobre el punto más claro del fondo */
+  --hero-line: rgba(255, 255, 255, 0.2);
+  --hero-pink: #d9679f;
+  --hero-star: #f7c04a;
+  --hero-photo-left: 53%;
+  /* Medida base del hero. En escritorio la letra del sitio es de 18px; aquí
+     equivale a 16px para que las horas entren sin bajar. */
+  --hero-unit: 0.889rem;
 
-  background: var(--hero-bg);
+  position: relative;
+  background:
+    radial-gradient(60% 75% at 47% 18%, rgba(24, 47, 88, 0.6), transparent 100%),
+    radial-gradient(45% 60% at 0% 100%, rgba(24, 45, 80, 0.7), transparent 100%),
+    linear-gradient(120deg, #07101f 0%, #10203a 50%, #081120 100%);
+  background-color: var(--hero-bg);
   color: var(--hero-text);
   font-family: var(--font-ui);
-  padding: 4.5rem 1.5rem;
   scroll-margin-top: 5rem; /* navbar sticky */
 }
 
@@ -26,141 +31,31 @@
 }
 
 .hero__container {
-  max-width: 1200px;
+  max-width: 1248px; /* 1200 + márgenes: alineado con el logo */
+  min-height: 672px;
   margin: 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  padding: 0 calc(1.5 * var(--hero-unit));
+  display: flex;
   align-items: center;
-  gap: 4rem;
+}
+
+.hero__content {
+  width: 52%;
+  padding: calc(3.5 * var(--hero-unit)) calc(2.5 * var(--hero-unit)) calc(3.5 * var(--hero-unit)) 0;
 }
 
 .hero__title {
-  font-family: var(--font-display);
-  font-size: clamp(2.25rem, 4.2vw, 3.4rem);
-  font-weight: 500;
-  line-height: 1.08;
+  margin: 0 0 calc(1 * var(--hero-unit));
+  font-family: 'Playfair Display', var(--font-display);
+  font-size: clamp(calc(2.6 * var(--hero-unit)), 4vw, calc(3.75 * var(--hero-unit)));
+  font-weight: 600;
+  line-height: 1.1;
   letter-spacing: -0.01em;
   color: var(--hero-text);
-  margin: 0 0 1.25rem;
 }
 
-.hero__line {
-  display: inline-block;
-}
-
-/* Línea con el verde del logo: un fondo, así no cambia las medidas. En reposo
-   mide 0: solo se ve durante la animación. */
-.hero__mark {
-  padding-bottom: 0.04em;
-  background: linear-gradient(var(--color-success-brand), var(--color-success-brand))
-    left bottom / 0% 0.08em no-repeat;
-}
-
-/* Entrada al cargar: primera línea, segunda y al final la línea verde se
-   traza, se queda un momento y se borra. Con movimiento reducido todo aparece
-   quieto y sin línea. */
-@media (prefers-reduced-motion: no-preference) {
-  .hero__line {
-    animation: hero-line-in 600ms cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
-  }
-
-  .hero__line--second {
-    animation-delay: 180ms;
-  }
-
-  .hero__mark {
-    animation: hero-mark-pass 1800ms cubic-bezier(0.65, 0, 0.35, 1) 750ms;
-  }
-}
-
-@keyframes hero-line-in {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-}
-
-/* Entra y sale de izquierda a derecha: el cambio de ancla ocurre con la línea
-   completa, así que no se nota. */
-@keyframes hero-mark-pass {
-  0% {
-    background-position: left bottom;
-    background-size: 0% 0.08em;
-  }
-  35% {
-    background-position: left bottom;
-    background-size: 100% 0.08em;
-  }
-  65% {
-    background-position: right bottom;
-    background-size: 100% 0.08em;
-  }
-  100% {
-    background-position: right bottom;
-    background-size: 0% 0.08em;
-  }
-}
-
-.hero__subtitle {
-  font-size: 1.1rem;
-  line-height: 1.6;
-  color: var(--hero-text-soft);
-  margin: 0 0 2rem;
-  max-width: 46ch;
-}
-
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.hero__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  padding: 0 1.5rem;
-  border: 1px solid var(--hero-text);
-  border-radius: 4px;
-  font-family: inherit;
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: inherit;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-}
-
-/* Blanco con texto azul: 5.06:1. */
-.hero__btn--primary {
-  background-color: var(--color-surface);
-  color: var(--color-primary);
-}
-
-/* primary-strong sobre primary-soft: 5.92:1. */
-.hero__btn--primary:hover {
-  background-color: var(--color-primary-soft);
-  border-color: var(--color-primary-soft);
-  color: var(--color-primary-strong);
-}
-
-/* Secundario con presencia, sin competir con el blanco sólido del principal.
-   Texto blanco sobre el relleno resultante: ≈ 7.8:1 (reposo), ≈ 5.7:1 (hover). */
-.hero__btn--secondary {
-  border-width: 1.5px;
-  background-color: rgba(255, 255, 255, 0.14);
-  color: var(--hero-text);
-}
-
-.hero__btn--secondary:hover {
-  background-color: rgba(255, 255, 255, 0.24);
-}
-
-.hero__btn:focus-visible,
-.hero__note:focus-visible {
-  outline: 2px solid var(--hero-focus);
-  outline-offset: 2px;
+.hero__title-place {
+  display: block;
 }
 
 /* Foco programático (tabIndex -1) tras cerrar la reserva desde /reservar. */
@@ -168,56 +63,294 @@
   outline: none;
 }
 
-.hero__title:focus-visible {
-  outline: 2px solid var(--hero-focus);
-  outline-offset: 4px;
-  border-radius: 2px;
+/* ---------- Reseñas, experiencia y dirección ---------- */
+
+.hero__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.5 * var(--hero-unit)) calc(0.65 * var(--hero-unit));
+  margin: 0 0 calc(0.5 * var(--hero-unit));
+  padding: 0;
+  list-style: none;
 }
 
-/* Bloque "Atención a domicilio": abre la reserva con el servicio elegido. */
-.hero__note {
-  position: relative; /* contiene el texto solo para lectores de pantalla */
+.hero__badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  min-height: var(--control-height);
-  margin-top: 1.75rem;
-  padding: 0 1rem 0 0.85rem;
-  border: none;
-  border-left: 3px solid var(--color-success-brand);
-  border-radius: 0 4px 4px 0;
-  background: var(--hero-home-bg);
-  color: var(--hero-text);                 /* ≈ 9:1 sobre el fondo resultante */
+  gap: 0.3em;
+  min-height: 31px;
+  padding: calc(0.2 * var(--hero-unit)) calc(0.6 * var(--hero-unit));
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--hero-text-soft);
+  font-size: calc(1 * var(--hero-unit));
+  line-height: 1.3;
+}
+
+.hero__badge strong {
+  color: var(--hero-text);
+  font-weight: 600;
+}
+
+.hero__star {
+  margin: 0 0.25em;
+  color: var(--hero-star);
+  vertical-align: -0.1em;
+}
+
+.hero__badge-icon {
+  flex-shrink: 0;
+  margin-right: 0.15em;
+}
+
+.hero__address {
+  margin: 0;
+  color: var(--hero-text-soft);
+  font-size: calc(1.05 * var(--hero-unit));
+  line-height: 1.5;
+}
+
+/* ---------- Próximas horas ---------- */
+
+.hero__slots {
+  margin-top: calc(2.25 * var(--hero-unit));
+}
+
+.hero__slots-title {
+  margin: 0 0 calc(0.8 * var(--hero-unit));
+  color: var(--hero-text);
   font-family: inherit;
-  font-size: 0.95rem;
+  font-size: calc(1.1 * var(--hero-unit));
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.3;
+}
+
+.hero__days {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--hero-line);
+  list-style: none;
+}
+
+.hero__day {
+  display: grid;
+  grid-template-columns: calc(9 * var(--hero-unit)) minmax(0, 1fr);
+  align-items: center;
+  gap: calc(1 * var(--hero-unit));
+  padding: calc(0.7 * var(--hero-unit)) 0;
+  border-top: 1px solid var(--hero-line);
+}
+
+.hero__day-name {
+  margin: 0;
+  color: var(--hero-text);
+  font-size: calc(1.05 * var(--hero-unit));
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.hero__day-date {
+  display: block;
+  color: var(--hero-text-soft);
+  font-size: calc(0.95 * var(--hero-unit));
+  font-weight: 400;
+}
+
+.hero__times {
+  display: flex;
+  gap: calc(0.55 * var(--hero-unit));
+}
+
+.hero__time {
+  width: calc(5.2 * var(--hero-unit));
+  min-height: 47px;
+  padding: 0;
+  border: 1.5px solid var(--hero-pink);
+  border-radius: 8px;
+  background: var(--color-surface);
+  box-shadow: 0 2px 8px rgba(217, 103, 159, 0.25);
+  color: var(--color-bg-deep);
+  font-family: inherit;
+  font-size: calc(1.1 * var(--hero-unit));
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.hero__time:hover {
+  background: #fdeaf3;
+  box-shadow: 0 3px 14px rgba(217, 103, 159, 0.5);
+}
+
+/* Mientras llegan las horas: mismo tamaño, para que nada salte. */
+.hero__time--empty {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+  cursor: default;
+}
+
+.hero__more {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.6 * var(--hero-unit));
+  min-height: var(--control-height);
+  margin-top: calc(0.55 * var(--hero-unit));
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--hero-text);
+  font-family: inherit;
+  font-size: calc(1.05 * var(--hero-unit));
   font-weight: 600;
   letter-spacing: inherit;
-  line-height: 1.3;
-  text-align: left;
-  text-wrap: balance; /* si se parte, evita "disponible" solo en la segunda línea */
+  cursor: pointer;
+}
+
+.hero__more-text {
+  padding-bottom: calc(0.1 * var(--hero-unit));
+  border-bottom: 1px solid currentColor;
+}
+
+.hero__more svg {
+  transition: transform 150ms ease;
+}
+
+.hero__more:hover svg {
+  transform: translateX(3px);
+}
+
+/* Si no se pudieron consultar las horas. */
+.hero__book {
+  min-height: 52px;
+  margin-top: calc(2.25 * var(--hero-unit));
+  padding: 0 calc(2 * var(--hero-unit));
+  border: 1.5px solid var(--hero-pink);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-bg-deep);
+  font-family: inherit;
+  font-size: calc(1.05 * var(--hero-unit));
+  font-weight: 600;
+  letter-spacing: inherit;
   cursor: pointer;
   transition: background-color 150ms ease;
 }
 
-.hero__note:hover {
-  background: var(--hero-home-bg-hover);
+.hero__book:hover {
+  background: #fdeaf3;
 }
 
-.hero__note-icon {
+/* ---------- WhatsApp y domicilio ---------- */
+
+.hero__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(1.7 * var(--hero-unit));
+  margin-top: calc(1.4 * var(--hero-unit));
+}
+
+.hero__link {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.45 * var(--hero-unit));
+  min-height: var(--control-height);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--hero-text-soft);
+  font-family: inherit;
+  font-size: calc(1 * var(--hero-unit));
+  letter-spacing: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.hero__link:hover {
+  color: var(--hero-text);
+}
+
+.hero__link-line {
+  padding-bottom: calc(0.1 * var(--hero-unit));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+.hero__whatsapp {
   flex-shrink: 0;
-  color: var(--hero-home-icon);
 }
 
-/* Flecha que indica que el bloque abre la reserva; mismo gesto que
-   "Solicitar →" en servicios. */
-.hero__note-arrow {
-  flex-shrink: 0;
-  transition: transform 150ms ease;
+.hero__time:focus-visible,
+.hero__more:focus-visible,
+.hero__book:focus-visible,
+.hero__link:focus-visible,
+.hero__title:focus-visible {
+  outline: 2px solid var(--color-focus-on-dark);
+  outline-offset: 3px;
 }
 
-.hero__note:hover .hero__note-arrow,
-.hero__note:focus-visible .hero__note-arrow {
-  transform: translateX(2px);
+.hero__more:focus-visible,
+.hero__link:focus-visible,
+.hero__title:focus-visible {
+  border-radius: 2px;
+}
+
+/* ---------- Foto ---------- */
+
+.hero__visual {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: var(--hero-photo-left);
+  margin: 0;
+  border-left: 3px solid var(--hero-pink);
+  overflow: hidden;
+}
+
+.hero__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0; /* en pantallas anchas se recorta abajo, nunca la cabeza */
+}
+
+/* El mínimo cubre siempre la esquina retocada de la foto (ahí venía impreso
+   este mismo rótulo). */
+.hero__caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(0.25 * var(--hero-unit));
+  min-width: 36%;
+  min-height: 12.8%;
+  padding: calc(0.85 * var(--hero-unit)) calc(1.4 * var(--hero-unit));
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-width: 1px 1px 0 0;
+  border-radius: 0 10px 0 0;
+  background: rgba(20, 34, 62, 0.72);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.hero__caption-name {
+  font-family: var(--font-display);
+  font-size: calc(1.45 * var(--hero-unit));
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.hero__caption-role {
+  color: #dbe3f0;
+  font-size: calc(1 * var(--hero-unit));
+  line-height: 1.3;
 }
 
 .hero__sr-only {
@@ -232,98 +365,135 @@
   border: 0;
 }
 
-.hero__visual {
-  aspect-ratio: 4 / 5;
-  border: 1px solid var(--hero-line);
-  border-radius: 2px;
-  overflow: hidden;
-  background: var(--hero-bg);
-}
-
-.hero__image {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-}
-
 /* ---------- Tablet ---------- */
 
 @media (max-width: 1024px) {
   .hero {
-    padding: 3.5rem 1.5rem;
-  }
-
-  .hero__container {
-    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-    gap: 2.5rem;
+    --hero-unit: 1rem;
   }
 }
 
-/* ---------- Escritorio: la foto queda más cerca de la banda siguiente ---------- */
-
-/* Después de la regla de tablet: en 1024px justos manda esta. */
-@media (min-width: 1024px) {
+@media (max-width: 1100px) {
   .hero {
-    padding-bottom: var(--space-7);
+    --hero-photo-left: 58%;
+  }
+
+  .hero__content {
+    width: 57%;
+    padding-right: calc(1.75 * var(--hero-unit));
+  }
+
+  .hero__day {
+    grid-template-columns: calc(8.25 * var(--hero-unit)) minmax(0, 1fr);
+    gap: calc(0.5 * var(--hero-unit));
+  }
+
+  .hero__time {
+    flex: 0 1 calc(5.2 * var(--hero-unit));
+    min-width: 0;
+  }
+
+  .hero__image {
+    object-position: 44% 0;
   }
 }
 
-/* ---------- Móvil: una columna, alineada a la izquierda ---------- */
+/* ---------- Móvil: título, horas y después la foto ---------- */
 
 @media (max-width: 768px) {
   .hero {
-    padding: 2.5rem 1rem;
     scroll-margin-top: 4.5rem;
   }
 
   .hero__container {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2.25rem;
+    display: block;
+    min-height: 0;
+    padding: 0 calc(1 * var(--hero-unit));
   }
 
-  /* En una columna ancha (≈630–768px) el título cabría en dos líneas; el
-     ancho máximo mantiene "para el cuidado diario / de tus pies". */
+  .hero__content {
+    width: auto;
+    padding: calc(1.75 * var(--hero-unit)) 0 calc(1.25 * var(--hero-unit));
+  }
+
   .hero__title {
-    font-size: clamp(2rem, 8vw, 2.5rem);
-    max-width: 12.5em;
+    margin-bottom: calc(0.85 * var(--hero-unit));
+    font-size: clamp(calc(1.95 * var(--hero-unit)), 9.6vw, calc(3 * var(--hero-unit)));
   }
 
-  .hero__subtitle {
-    font-size: 1.05rem;
-    margin-bottom: 1.75rem;
+  .hero__badge {
+    font-size: calc(0.92 * var(--hero-unit));
   }
 
-  .hero__actions {
-    flex-direction: column;
+  .hero__address {
+    font-size: calc(0.95 * var(--hero-unit));
   }
 
-  .hero__btn {
+  .hero__slots {
+    margin-top: calc(1.4 * var(--hero-unit));
+  }
+
+  .hero__day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(0.45 * var(--hero-unit));
+    padding: calc(0.65 * var(--hero-unit)) 0 calc(0.75 * var(--hero-unit));
+  }
+
+  .hero__day-date {
+    display: inline;
+    margin-left: calc(0.25 * var(--hero-unit));
+  }
+
+  .hero__time {
+    flex: 1 1 0;
+    width: auto;
+    max-width: calc(11 * var(--hero-unit));
+  }
+
+  .hero__book {
     width: 100%;
+    margin-top: calc(1.5 * var(--hero-unit));
+  }
+
+  .hero__links {
+    margin-top: calc(0.25 * var(--hero-unit));
   }
 
   .hero__visual {
-    aspect-ratio: 1 / 1;
+    position: relative;
+    left: 0;
+    aspect-ratio: 692 / 672;
+    border-top: 3px solid var(--hero-pink);
+    border-left: none;
   }
-}
 
-/* Móviles pequeños: con 2rem "diario" no cabría junto a "para el cuidado". */
-@media (max-width: 360px) {
-  .hero__title {
-    font-size: 1.75rem;
+  .hero__image {
+    position: absolute;
+    inset: 0;
+  }
+
+  .hero__caption {
+    padding: calc(0.7 * var(--hero-unit)) calc(1.1 * var(--hero-unit)) calc(0.7 * var(--hero-unit)) calc(1 * var(--hero-unit));
+  }
+
+  .hero__caption-name {
+    font-size: calc(1.3 * var(--hero-unit));
+  }
+
+  .hero__caption-role {
+    font-size: calc(0.92 * var(--hero-unit));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__btn,
-  .hero__note,
-  .hero__note-arrow {
+  .hero__time,
+  .hero__book,
+  .hero__link,
+  .hero__more svg {
     transition: none;
   }
 
-  .hero__note:hover .hero__note-arrow,
-  .hero__note:focus-visible .hero__note-arrow {
+  .hero__more:hover svg {
     transform: none;
   }
 }

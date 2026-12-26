@@ -160,17 +160,22 @@ function BookingField({ id, label, error, children }) {
   )
 }
 
-function BookingModal({ isOpen, onClose, initialService = '' }) {
+// initialSlot ({ date, time }): hour picked in the hero; opens on the form with
+// it already chosen (or on that day's hours if it has just passed).
+function BookingModal({ isOpen, onClose, initialService = '', initialSlot = null }) {
   // Today and the current time in Chile, whatever the device's time zone.
   const now = clinicNow()
   const today = now.date
   const currentMonth = monthOf(today)
   const lastMonth = addMonths(currentMonth, MONTHS_AHEAD)
 
-  const [step, setStep] = useState(1)
-  const [viewMonth, setViewMonth] = useState(currentMonth)
-  const [selectedDate, setSelectedDate] = useState(null)
-  const [selectedTime, setSelectedTime] = useState(null)
+  const startDate = initialSlot && initialSlot.date >= today ? initialSlot.date : null
+  const startTime = startDate && !isSlotPast(startDate, initialSlot.time, now) ? initialSlot.time : null
+
+  const [step, setStep] = useState(startTime ? 3 : startDate ? 2 : 1)
+  const [viewMonth, setViewMonth] = useState(startDate ? monthOf(startDate) : currentMonth)
+  const [selectedDate, setSelectedDate] = useState(startDate)
+  const [selectedTime, setSelectedTime] = useState(startTime)
   const [formData, setFormData] = useState({
     ...INITIAL_FORM,
     motivo: initialService,

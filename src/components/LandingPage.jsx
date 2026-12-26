@@ -18,17 +18,20 @@ function LandingPage({ openBookingOnLoad = false }) {
   const focusHeroOnCloseRef = useRef(false)
 
   const [selectedService, setSelectedService] = useState('')
+  const [selectedSlot, setSelectedSlot] = useState(null)
   // New key on every open: a fresh form each time, without unmounting the
   // modal mid-way through its exit animation.
   const [bookingKey, setBookingKey] = useState(0)
 
-  const openBooking = (service) => {
+  const openBooking = (service, slot = null) => {
     setSelectedService(service)
+    setSelectedSlot(slot)
     setBookingKey((key) => key + 1)
     setIsModalOpen(true)
   }
   const openBookingModal = () => openBooking('')
   const requestService = (title) => openBooking(title)
+  const requestSlot = (slot) => openBooking('', slot)
   const closeBookingModal = () => {
     setIsModalOpen(false)
     // Replace, not push: Back then leaves the site (e.g. to Maps) instead of
@@ -54,6 +57,8 @@ function LandingPage({ openBookingOnLoad = false }) {
       <HeroSection
         onOpenBooking={openBookingModal}
         onRequestService={requestService}
+        onRequestSlot={requestSlot}
+        isBookingOpen={isModalOpen}
         titleRef={heroTitleRef}
       />
       <DiagnosisSection onRequestService={requestService} />
@@ -65,6 +70,7 @@ function LandingPage({ openBookingOnLoad = false }) {
         isOpen={isModalOpen}
         onClose={closeBookingModal}
         initialService={selectedService}
+        initialSlot={selectedSlot}
       />
       <Footer onOpenBooking={openBookingModal} />
     </>

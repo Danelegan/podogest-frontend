@@ -21,8 +21,8 @@ export function invalidateClosedDays() {
 
 // { "2026-11-01": "Feriado: Día de Todos los Santos" } for that month ('' when
 // it was closed without a reason). Sundays are not included: the calendars
-// already disable them. On error, {}: the backend still rejects closed days.
-function loadMonth(month) {
+// already disable them. Rejects on error (see loadMonth for the tolerant one).
+export function fetchClosedDays(month) {
   const key = monthKey(month)
   if (!cache.has(key)) {
     const { year, monthIndex } = month
@@ -40,14 +40,17 @@ function loadMonth(month) {
             .map((item) => [item.fecha, typeof item.motivo === 'string' ? item.motivo : '']),
         ),
       )
-      .catch(() => {
+      .catch((error) => {
         cache.delete(key) // try again next time
-        return {}
+        throw error
       })
     cache.set(key, request)
   }
   return cache.get(key)
 }
+
+// For the calendars. On error, {}: the backend still rejects closed days.
+const loadMonth = (month) => fetchClosedDays(month).catch(() => ({}))
 
 // Closed days of `month` ({ year, monthIndex } or null), reloaded when the
 // month changes or the panel invalidates the cache. `isLoaded` is false until
