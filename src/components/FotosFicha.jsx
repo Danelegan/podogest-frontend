@@ -17,6 +17,9 @@ import './FotosFicha.css'
 
 const formatMegabytes = (bytes) => `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB`
 
+const UNSUPPORTED_MESSAGE =
+  'No pudimos procesar este archivo, así que no se subió. Usa una foto en formato JPG, PNG o WebP.'
+
 const DELETE_QUESTION = '¿Eliminar esta foto? La foto se borrará definitivamente.'
 
 // "Fotos" section of the clinical record: take or pick photos, gallery with a
@@ -96,9 +99,9 @@ function FotosFicha({ recordId, options = null, disabled = false, onSessionExpir
     inputRef.current?.click()
   }
 
-  // One photo at a time: compressed in the browser (the original goes up if that
-  // fails), uploaded, and the next one only after it. The first error stops the
-  // rest; nothing is retried by itself.
+  // One photo at a time: compressed in the browser (if that fails, the original
+  // goes up only if it is a JPEG, PNG or WebP), uploaded, and the next one only
+  // after it. The first error stops the rest; nothing is retried by itself.
   const handleFiles = async (event) => {
     const picked = [...event.target.files]
     event.target.value = ''
@@ -118,6 +121,10 @@ function FotosFicha({ recordId, options = null, disabled = false, onSessionExpir
       for (const [position, original] of files.entries()) {
         setProgress({ current: position + 1, total: files.length })
         const file = await compressImage(original, { maxSide: limits.maxSide })
+        if (!file) {
+          outcome = { kind: 'error', text: UNSUPPORTED_MESSAGE }
+          break
+        }
         if (file.size > limits.maxBytes) {
           outcome = {
             kind: 'error',
