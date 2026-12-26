@@ -319,8 +319,6 @@
   object-position: 50% 0; /* en pantallas anchas se recorta abajo, nunca la cabeza */
 }
 
-/* El mínimo cubre siempre la esquina retocada de la foto (ahí venía impreso
-   este mismo rótulo). */
 .hero__caption {
   position: absolute;
   bottom: 0;
@@ -329,8 +327,6 @@
   flex-direction: column;
   justify-content: center;
   gap: calc(0.25 * var(--hero-unit));
-  min-width: 36%;
-  min-height: 12.8%;
   padding: calc(0.85 * var(--hero-unit)) calc(1.4 * var(--hero-unit));
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-width: 1px 1px 0 0;
@@ -394,7 +390,7 @@
   }
 
   .hero__image {
-    object-position: 44% 0;
+    object-position: 42% 0;
   }
 }
 
@@ -462,7 +458,7 @@
   .hero__visual {
     position: relative;
     left: 0;
-    aspect-ratio: 692 / 672;
+    aspect-ratio: 1 / 1;
     border-top: 3px solid var(--hero-pink);
     border-left: none;
   }

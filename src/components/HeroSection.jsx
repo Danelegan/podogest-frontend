@@ -128,7 +128,7 @@ function HeroSection({ onOpenBooking, onRequestService, onRequestSlot, isBooking
             </li>
             <li className="hero__badge">
               <Award className="hero__badge-icon" size={17} strokeWidth={1.75} aria-hidden="true" />
-              <strong>Más de 3 años</strong> de experiencia
+              <strong>Más de 2 años</strong> de experiencia
             </li>
           </ul>
           <p className="hero__address">{STREET_ADDRESS}</p>
@@ -153,14 +153,18 @@ function HeroSection({ onOpenBooking, onRequestService, onRequestSlot, isBooking
       </div>
 
       <figure className="hero__visual">
-        <img
-          src="/hero-alejandra.webp"
-          alt="Alejandra Villanueva, podóloga, sonriendo con su uniforme azul y gorro de flores"
-          className="hero__image"
-          width="692"
-          height="672"
-          fetchPriority="high"
-        />
+        {/* Imagen LCP: WebP liviano con el JPEG original como respaldo. */}
+        <picture>
+          <source srcSet="/Traje.webp" type="image/webp" />
+          <img
+            src="/Traje.jpeg"
+            alt="Alejandra Villanueva, podóloga, sonriendo con su uniforme azul y gorro de flores"
+            className="hero__image"
+            width="1600"
+            height="1600"
+            fetchPriority="high"
+          />
+        </picture>
         <figcaption className="hero__caption">
           <span className="hero__caption-name">Alejandra Villanueva</span>
           <span className="hero__caption-role">Podóloga</span>
