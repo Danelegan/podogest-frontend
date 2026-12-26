@@ -46,7 +46,8 @@
   background: var(--color-surface-hover);
 }
 
-.patient-history__icon {
+/* Mismo motivo que .clinical-card__icon (ClinicalRecordModal.css). */
+.clinical-overlay .patient-history__icon {
   flex-shrink: 0;
   box-sizing: content-box;
   width: 18px;
