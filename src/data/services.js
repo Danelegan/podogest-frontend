@@ -99,7 +99,7 @@ export const specialtiesData = [
     title: 'Bromhidrosis',
     description:
       'Tratamiento del mal olor podal mediante protocolos higiénicos y clínicos especializados.',
-    imagePath: 'mal_olor.jpg',
+    imagePath: 'Bromhidrosis.webp',
     price: '$25.000',
   },
   {
