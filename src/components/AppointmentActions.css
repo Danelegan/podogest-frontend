@@ -1,12 +1,12 @@
 /* "Lupa" en los botones de cada cita (agenda y tabla). Solo transform y
-   box-shadow: nada cambia de lugar. Con movimiento reducido no hay nada.
-   Las escalas bajan donde los botones se estiran a lo ancho, para que no los
+   box-shadow: nada cambia de lugar. Solo crece el botón apuntado, y poco, para
+   no tapar a sus vecinos (el espacio entre botones es --space-2).
+   Con movimiento reducido no hay nada. Las escalas bajan donde los botones se estiran a lo ancho, para que no los
    corte el borde de la tarjeta. */
 @media (prefers-reduced-motion: no-preference) {
   .daily-agenda__actions,
   .dashboard__actions {
-    --lupa: 1.15;
-    --lupa-vecino: 1.05;
+    --lupa: 1.06;
     --lupa-toque: 1.04;
   }
 
@@ -31,21 +31,10 @@
       box-shadow: var(--shadow-primary);
     }
 
-    .daily-agenda__card:not(.daily-agenda__card--free, .daily-agenda__card--blocked)
-      .daily-agenda__actions > .daily-agenda__action:hover + .daily-agenda__action,
-    .daily-agenda__card:not(.daily-agenda__card--free, .daily-agenda__card--blocked)
-      .daily-agenda__actions > .daily-agenda__action:has(+ .daily-agenda__action:hover),
-    .dashboard__actions > .dashboard__action:hover:not(:disabled) + .dashboard__action,
-    .dashboard__actions > .dashboard__action:has(+ .dashboard__action:hover:not(:disabled)) {
-      transform: scale(var(--lupa-vecino));
-      box-shadow: var(--shadow-primary);
-    }
-
     /* Agenda en una ventana angosta: botones a lo ancho. */
     @media (max-width: 639px) {
       .daily-agenda__actions {
         --lupa: 1.04;
-        --lupa-vecino: 1.01;
       }
     }
 
@@ -53,7 +42,6 @@
     @media (max-width: 960px) {
       .dashboard__actions {
         --lupa: 1.03;
-        --lupa-vecino: 1.01;
       }
     }
   }
