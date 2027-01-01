@@ -50,7 +50,7 @@ export const servicesData = [
 
   {
     id: 'Reconstrucción Ungeal',
-    title: 'Reconstrucción Ungeal',
+    title: 'Reconstrucción Ungueal',
     description:
       'Tratamiento especializado para la reconstrucción de uñas dañadas.',
     imagePath: 'reconstruccion.jpeg',
@@ -59,9 +59,9 @@ export const servicesData = [
 
   {
     id: 'onicomicosis-grave',
-    title: 'Onicocríptosis Grave',
+    title: 'Onicocriptosis Grave',
     description:
-      'Tratamiento intensivo para infecciones fúngicas severas en las uñas, con seguimiento hasta su eliminación completa.',
+      'Tratamiento de uña encarnada avanzada, con dolor e inflamación importantes pero sin infección.',
     imagePath: 'etapa3.jpeg',
     price: '$35.000',
 
@@ -69,7 +69,7 @@ export const servicesData = [
 
   {
     id: 'onicocriptosis-grave-infeccion',
-    title: 'Onicocríptosis Grave (Infección)',
+    title: 'Onicocriptosis Grave (Infección)',
     description:
       'Tratamiento de uña encarnada infectada, con manejo clínico de la infección y alivio del dolor.',
     imagePath: 'etapa4.jpeg',
