@@ -16,6 +16,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test": "node --test",
     "preview": "vite preview",
     "capturas": "node scripts/capturas.mjs"
   },

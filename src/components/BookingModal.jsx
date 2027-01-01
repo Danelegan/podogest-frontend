@@ -11,6 +11,7 @@ import {
   DIAGNOSIS_SERVICE,
   DIAGNOSIS_TERMS,
 } from '../config/diagnosis'
+import { toServiceType } from '../config/serviceTypes'
 import DocumentField from './DocumentField'
 import { MonthCalendar, TimeSlotGrid } from './SlotPicker'
 import { clinicNow } from '../utils/clinicDate'
@@ -426,7 +427,7 @@ function BookingModal({ isOpen, onClose, initialService = '', initialSlot = null
       document_number: formData.documentNumber,
       phone: formData.telefono,
       email: formData.email,
-      service_type: formData.motivo,
+      service_type: toServiceType(formData.motivo),
       appointment_date: appointmentDate,
       appointment_time: selectedTime,
     }
