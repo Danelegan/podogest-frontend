@@ -1,6 +1,6 @@
 // Reglas del dictado: cómo la respuesta de interpretar/ llega a los campos del
 // formulario. No toca contacto (nombre, teléfono, correo), dibujo ni cobros.
-import { esLineaDePrecio } from './fichaCobros'
+import { esLineaDePrecio } from './fichaCobros.js'
 
 export const DICTADO_MAXIMO = 3000
 
@@ -27,6 +27,60 @@ function leerLineas(bloque, claves) {
   return { campos, otras }
 }
 
+// Nombres que dicen una cosa sola: "onicotomía", "- Curación." o "desbastado y
+// onicotomía" -> las casillas que nombra; null si dice algo más que nombres.
+function nombresDe(trozo, opciones) {
+  const limpio = trozo.replace(/^\s*[-•*]\s*/, '').replace(/[\s.]+$/, '').trim()
+  const opcion = buscar(opciones, limpio)
+  if (opcion) return [opcion]
+  for (const { index, 0: nexo } of limpio.matchAll(/\s+[ye]\s+/gi)) {
+    const antes = nombresDe(limpio.slice(0, index), opciones)
+    const despues = antes && nombresDe(limpio.slice(index + nexo.length), opciones)
+    if (despues) return [...antes, ...despues]
+  }
+  return null
+}
+
+// Lo que no se hizo o queda para después nunca marca una casilla.
+const NO_REALIZADO = /\b(no|ni|nunca|tampoco|pendientes?|proxim[ao]s?|suspend\w*|posterg\w*)\b/
+
+// Tratamiento dictado -> { marcar, otro }. Solo cuentan los nombres solos o en
+// una lista que empieza con uno de ellos ("Onicotomía, curación con povidona"
+// marca la primera); cualquier otra frase queda entera en `otro`.
+export function leerProcedimientos(lineas, opciones) {
+  const marcar = []
+  const otro = []
+  let listaNoRealizada = false
+  lineas.forEach((linea) => {
+    const lista = /^\s*procedimientos?\s*:\s*(.*)$/i.exec(linea)
+    const esTitulo = !lista?.[1] && /:\s*$/.test(linea)
+    if (!linea.trim() || lista || esTitulo) listaNoRealizada = false
+    if (esTitulo) listaNoRealizada = NO_REALIZADO.test(plano(linea))
+    // El título solo: esa palabra ya la pone la línea de las casillas.
+    if (lista && esTitulo) return
+    if (listaNoRealizada || NO_REALIZADO.test(plano(linea))) {
+      otro.push(linea)
+      return
+    }
+    let huboNombres = false
+    const resto = (lista ? lista[1] : linea).split(/(?<=\.)\s+/).flatMap((frase) => {
+      // La coma de "1,5 ml" no separa.
+      const trozos = frase.split(/[,;](?!\d)/).filter((trozo) => trozo.trim())
+      const nombres = trozos.map((trozo, indice) =>
+        nombresDe(indice ? trozo.replace(/^\s*[ye]\s+/i, '') : trozo, opciones),
+      )
+      if (!(lista ? nombres.some(Boolean) : nombres[0])) return [frase]
+      huboNombres = true
+      marcar.push(...nombres.filter(Boolean).flat())
+      const sobra = trozos.filter((_, indice) => !nombres[indice]).map((trozo) => trozo.trim())
+      return sobra.length ? [sobra.join(', ')] : []
+    })
+    if (!huboNombres) otro.push(linea)
+    else if (resto.length) otro.push(resto.join(' '))
+  })
+  return { marcar: [...new Set(marcar)], otro: otro.join('\n').trim() }
+}
+
 // Las medidas como las guarda el formulario (solo números); null si no calzan.
 const MEDIDAS = {
   presion: (valor) => {
@@ -48,7 +102,8 @@ const MEDIDAS = {
 }
 
 // Los campos de la respuesta -> lo que se puede poner en el formulario:
-//  entradas: { etiqueta, valores, ocupado? } de campos de un solo valor
+//  entradas: { etiqueta, valores, ocupado?, agregar? } de campos de un solo valor
+//    (agregar: si ya hay texto, lo nuevo va debajo en vez de preguntar)
 //  casillas: { etiqueta, campo, marcar } que se suman a las ya marcadas
 //  sinUbicar: lo que no tiene dónde ir, para anotarlo a mano
 export function leerDictado(
@@ -92,7 +147,11 @@ export function leerDictado(
         libre.push(linea)
       }
     })
-  poner('Tratamiento realizado', { tratamiento: libre.join('\n').trim() })
+  const { marcar: procedimientos, otro: tratamiento } = leerProcedimientos(libre, listas.procedimientos)
+  marcar('Tratamiento realizado', 'procedimientos', procedimientos, listas.procedimientos)
+  if (tratamiento) {
+    entradas.push({ etiqueta: 'Tratamiento realizado', valores: { tratamiento }, agregar: true })
+  }
 
   if (!completa) return { entradas, casillas, sinUbicar }
 
@@ -157,6 +216,20 @@ export function leerDictado(
   return { entradas, casillas, sinUbicar }
 }
 
+// Suma al texto las líneas que no tenga ya (sin mirar mayúsculas, tildes ni el
+// punto final).
+function agregarLineas(actual, nuevas) {
+  const clave = (linea) => plano(linea).replace(/[\s.]+$/, '')
+  const vistas = new Set(actual.split('\n').map(clave))
+  const faltan = nuevas.split('\n').filter((linea) => {
+    if (!linea.trim() || vistas.has(clave(linea))) return false
+    vistas.add(clave(linea))
+    return true
+  })
+  if (!faltan.length) return actual
+  return [...(actual.trim() ? [actual.trimEnd()] : []), ...faltan].join('\n')
+}
+
 // Separa lo que se puede poner ya (campos vacíos y casillas nuevas) de lo que
 // reemplazaría algo escrito y hay que preguntar.
 export function repartirDictado({ entradas, casillas }, form) {
@@ -165,6 +238,15 @@ export function repartirDictado({ entradas, casillas }, form) {
   const conflictos = []
 
   entradas.forEach((entrada) => {
+    if (entrada.agregar) {
+      Object.entries(entrada.valores).forEach(([campo, valor]) => {
+        const sumado = agregarLineas(form[campo], valor)
+        if (sumado === form[campo]) return
+        cambios[campo] = sumado
+        puestos.push(entrada.etiqueta)
+      })
+      return
+    }
     const pares = Object.entries(entrada.valores)
     if (pares.every(([campo, valor]) => form[campo].trim() === valor)) return
     const ocupado = entrada.ocupado
@@ -185,5 +267,5 @@ export function repartirDictado({ entradas, casillas }, form) {
     puestos.push(etiqueta)
   })
 
-  return { cambios, puestos, conflictos }
+  return { cambios, puestos: [...new Set(puestos)], conflictos }
 }
