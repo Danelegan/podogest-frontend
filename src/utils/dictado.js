@@ -153,9 +153,14 @@ export function leerDictado(
     entradas.push({ etiqueta: 'Tratamiento realizado', valores: { tratamiento }, agregar: true })
   }
 
-  if (!completa) return { entradas, casillas, sinUbicar }
-
   const medicos = leerLineas(campos.antecedentes_medicos, claves.medicos)
+  if (!completa) {
+    // Control no guarda antecedentes: una alergia dictada no puede perderse en silencio.
+    const { alergias } = medicos.campos
+    if (alergias) sinUbicar.push(`${claves.medicos.alergias}: ${alergias} (se anota en Ficha completa)`)
+    return { entradas, casillas, sinUbicar }
+  }
+
   sinUbicar.push(...medicos.otras)
   Object.entries(medicos.campos).forEach(([campo, valor]) => {
     const etiqueta = claves.medicos[campo]

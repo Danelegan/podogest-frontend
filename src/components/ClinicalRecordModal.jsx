@@ -13,6 +13,7 @@ import {
   Save,
   Stethoscope,
   Trash2,
+  TriangleAlert,
   Undo2,
   User,
   Users,
@@ -27,9 +28,12 @@ import { bloquearSiEs, tokenMontos } from '../utils/montosStore'
 import { leerDictado } from '../utils/dictado'
 import { parseObservations, PODOGRAM_MAPS } from '../utils/podogram'
 import {
+  allergyNotice,
+  ALLERGY_LABEL,
   ANESTHESIA_PREFIX,
   buildTreatment,
   EMPTY_TREATMENT,
+  lastRecordedAllergy,
   LEGACY_PRICE_PREFIX,
   parseTreatment,
   PROCEDURES,
@@ -102,6 +106,7 @@ const EMPTY_FORM = {
   problemas: [],
   otros: '',
   observaciones: '',
+  alergias: '',
   enfermedad: '',
   medicamento: '',
   dosis: '',
@@ -163,6 +168,7 @@ const MEDICAL_KEYS = {
   escolaridad: 'Escolaridad',
   ocupacion: 'Ocupación',
   tallaCalzado: 'Talla de calzado',
+  alergias: ALLERGY_LABEL,
   enfermedad: 'Enfermedad diagnosticada',
   medicamento: 'Medicamento',
   dosis: 'Dosis',
@@ -940,6 +946,12 @@ function ClinicalRecordModal({
   const [history, setHistory] = useState({ appointmentId: null, attempt: 0, status: 'loading' })
   const [historyAttempt, setHistoryAttempt] = useState(0)
   const [copyMessage, setCopyMessage] = useState('')
+  // Allergy noted in an earlier record ('' if none): the notice uses it while
+  // this record has none of its own. Kept apart from `history`, which is
+  // loaded again (and may fail) when the amounts are unlocked.
+  const [pastAllergy, setPastAllergy] = useState('')
+  // While typing it, screen readers must not hear the notice at every key.
+  const [isTypingAllergy, setIsTypingAllergy] = useState(false)
   const [dictation, setDictation] = useState(EMPTY_DICTATION)
   const montos = useMontos()
   // See OPEN_PAYMENTS.
@@ -1045,6 +1057,8 @@ function ClinicalRecordModal({
       setIsRecordBlank(true)
       setView(mode)
       setCopyMessage('')
+      setPastAllergy('')
+      setIsTypingAllergy(false)
       setDictation(EMPTY_DICTATION)
       setCobros(OPEN_PAYMENTS)
       setCobrosError({ version: -1, message: '' })
@@ -1195,6 +1209,7 @@ function ClinicalRecordModal({
           return
         }
         const locked = data.montos_bloqueados === true
+        setPastAllergy(lastRecordedAllergy(data.fichas, data.copiable))
         done({
           status: 'ready',
           // Marked on each record too, in case only the root says so.
@@ -2220,6 +2235,7 @@ function ClinicalRecordModal({
     historyView.status === 'ready' ? formatDashDate(historyView.fichas[0]?.appointment_date) : ''
   const canCopyLastVisit =
     historyView.status === 'ready' && Boolean(historyView.copiable) && Boolean(lastVisitDate) && isRecordBlank
+  const allergy = isLoading ? '' : allergyNotice(form.alergias.trim() || pastAllergy)
   const medioLabel = (code) =>
     options?.medios_pago.find((option) => option.codigo === code)?.etiqueta ?? code
   const sinCobroError = fieldError('sinCobro')
@@ -2352,6 +2368,19 @@ function ClinicalRecordModal({
                     {option.label}
                   </button>
                 ))}
+              </div>
+
+              {/* Above the scrolling body, so it stays in sight in both views.
+                  Always mounted, so screen readers announce it. */}
+              <div className="clinical-allergy" aria-live={isTypingAllergy ? 'off' : 'polite'} aria-atomic="true">
+                {allergy && (
+                  <p className="clinical-allergy__notice">
+                    <TriangleAlert className="clinical-allergy__icon" strokeWidth={2} aria-hidden="true" />
+                    <span>
+                      <strong>Alergia:</strong> {allergy}
+                    </span>
+                  </p>
+                )}
               </div>
 
               <div className="clinical-body" aria-busy={isLoading}>
@@ -2610,6 +2639,17 @@ function ClinicalRecordModal({
 
                     <Section icon={Stethoscope} title="Antecedentes de salud" hidden={isFollowUp}>
                       <div className="clinical-grid clinical-grid--3">
+                        <Field label="Alergias" span={3}>
+                          <input
+                            type="text"
+                            name="alergias"
+                            value={form.alergias}
+                            onChange={handleChange}
+                            onFocus={() => setIsTypingAllergy(true)}
+                            onBlur={() => setIsTypingAllergy(false)}
+                            placeholder="Ej.: Penicilina, látex"
+                          />
+                        </Field>
                         <Field label="Enfermedad diagnosticada" span={3}>
                           <input
                             type="text"
