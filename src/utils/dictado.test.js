@@ -29,7 +29,7 @@ const dictar = (tratamiento, form) =>
   repartirDictado(
     leerDictado(
       { tratamiento_realizado: tratamiento },
-      { modo: 'seguimiento', form, listas: { procedimientos: PROCEDURES } },
+      { modo: 'seguimiento', form, claves: { medicos: {} }, listas: { procedimientos: PROCEDURES } },
     ),
     form,
   )
@@ -54,8 +54,38 @@ test('dictar lo mismo otra vez no duplica nada', () => {
 test('el diagnóstico ya escrito se sigue preguntando', () => {
   const form = { ...FORM, diagnostico: 'Uno' }
   const { conflictos } = repartirDictado(
-    leerDictado({ diagnostico: 'Otro' }, { modo: 'seguimiento', form, listas: { procedimientos: PROCEDURES } }),
+    leerDictado({ diagnostico: 'Otro' }, { modo: 'seguimiento', form, claves: { medicos: {} }, listas: { procedimientos: PROCEDURES } }),
     form,
   )
   assert.equal(conflictos[0].etiqueta, 'Diagnóstico')
+})
+
+const dictarAlergia = (modo, alergias) => {
+  const form = { alergias }
+  const leido = leerDictado(
+    { antecedentes_medicos: 'Alergias: Penicilina' },
+    {
+      modo,
+      form,
+      claves: { medicos: { alergias: 'Alergias' }, sintomas: {} },
+      etiquetas: {},
+      listas: { procedimientos: PROCEDURES },
+      recetas: [],
+      edadDe: () => null,
+    },
+  )
+  return { ...repartirDictado(leido, form), sinUbicar: leido.sinUbicar }
+}
+
+test('el dictado llena Alergias y pregunta antes de reemplazar', () => {
+  assert.deepEqual(dictarAlergia('completa', '').cambios, { alergias: 'Penicilina' })
+  const { cambios, conflictos } = dictarAlergia('completa', 'Látex')
+  assert.deepEqual(cambios, {})
+  assert.equal(conflictos[0].etiqueta, 'Alergias')
+})
+
+test('en Control la alergia dictada se muestra sin ubicar', () => {
+  const { cambios, sinUbicar } = dictarAlergia('seguimiento', '')
+  assert.deepEqual(cambios, {})
+  assert.deepEqual(sinUbicar, ['Alergias: Penicilina (se anota en Ficha completa)'])
 })

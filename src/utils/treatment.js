@@ -1,3 +1,30 @@
+// Allergies: the "Alergias: X" line of antecedentes_medicos.
+export const ALLERGY_LABEL = 'Alergias'
+const NO_ALLERGIES = ['no', 'ninguna', 'ninguna conocida', 'no tiene', 'sin alergias']
+
+// Text for the notice; '' when there is nothing to warn about. Only the whole
+// text counts: "no tolera la penicilina" is still a warning.
+export function allergyNotice(text) {
+  const allergy = (text ?? '').trim()
+  return NO_ALLERGIES.includes(allergy.toLowerCase()) ? '' : allergy
+}
+
+// What the most recent earlier record with the line says ("ninguna" included).
+// `records`: fichas of historial/, newest first. `copyable` (the last visit's
+// data to copy) is used when those records come without antecedentes_medicos.
+export function lastRecordedAllergy(records, copyable) {
+  const prefix = `${ALLERGY_LABEL}: `
+  for (const record of [...records, copyable]) {
+    const allergy = (record?.antecedentes_medicos ?? '')
+      .split('\n')
+      .findLast((line) => line.startsWith(prefix))
+      ?.slice(prefix.length)
+      .trim()
+    if (allergy) return allergy
+  }
+  return ''
+}
+
 // How tratamiento_realizado (one text) is read into the form and written back:
 //
 //   Anestesia: 1,50 ml

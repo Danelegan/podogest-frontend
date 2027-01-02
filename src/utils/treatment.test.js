@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildTreatment, parseTreatment, PROCEDURES } from './treatment.js'
+import { allergyNotice, buildTreatment, lastRecordedAllergy, parseTreatment, PROCEDURES } from './treatment.js'
 
 // Lo que queda en el formulario al abrir una ficha con ese texto.
 const abrir = (texto) => {
@@ -99,4 +99,23 @@ test('una línea con solo nombres desconocidos queda entera en "Otro"', () => {
 
 test('quitar todas las casillas elimina la línea', () => {
   assert.equal(guardar(abrir('Procedimientos: Curación\nTexto'), { procedimientos: [] }), 'Texto')
+})
+
+test('alergias: sin aviso solo si el texto completo dice que no hay', () => {
+  for (const texto of ['no', 'Ninguna', ' ninguna conocida ', 'No tiene', 'sin alergias', '', undefined]) {
+    assert.equal(allergyNotice(texto), '')
+  }
+  for (const texto of ['Penicilina', 'no tolera la penicilina', 'Ninguna a fármacos, sí al látex']) {
+    assert.equal(allergyNotice(texto), texto)
+  }
+})
+
+test('alergias: vale la ficha más reciente que tenga el dato', () => {
+  const ficha = (antecedentes_medicos) => ({ antecedentes_medicos })
+  const fichas = [ficha('Género: Otro'), ficha('Alergias: '), ficha('Género: Otro\nAlergias: Látex'), ficha('Alergias: Yodo')]
+  assert.equal(lastRecordedAllergy(fichas, null), 'Látex')
+  assert.equal(lastRecordedAllergy([ficha('Alergias: ninguna'), ...fichas], null), 'ninguna')
+  // historial/ sin antecedentes en cada ficha: queda la copiable.
+  assert.equal(lastRecordedAllergy([{ id: 1 }], ficha('Alergias: Yodo')), 'Yodo')
+  assert.equal(lastRecordedAllergy([{ id: 1 }], null), '')
 })
