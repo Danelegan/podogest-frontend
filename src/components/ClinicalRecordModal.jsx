@@ -26,6 +26,15 @@ import { campoPagos, esLineaDePrecio, fusionarCobros, sinLineasDePrecio } from '
 import { bloquearSiEs, tokenMontos } from '../utils/montosStore'
 import { leerDictado } from '../utils/dictado'
 import { parseObservations, PODOGRAM_MAPS } from '../utils/podogram'
+import {
+  ANESTHESIA_PREFIX,
+  buildTreatment,
+  EMPTY_TREATMENT,
+  LEGACY_PRICE_PREFIX,
+  parseTreatment,
+  PROCEDURES,
+  withoutUnit,
+} from '../utils/treatment'
 import { clinicDateOf, clinicNow, formatDashDate, formatDateString } from '../utils/clinicDate'
 import Protegido from './Desbloqueo'
 import DictadoAtencion from './DictadoAtencion'
@@ -106,7 +115,8 @@ const EMPTY_FORM = {
   pulso: '',
   anestesia: '',
   diagnostico: '',
-  // Free text of tratamiento_realizado (see parseTreatment).
+  // Checkboxes and free text ("Otro") of tratamiento_realizado (see parseTreatment).
+  procedimientos: [],
   tratamiento: '',
   edad: '',
   receta: [],
@@ -177,60 +187,6 @@ const LEGACY_MEDICAL_KEYS = {
 }
 
 const SYMPTOM_KEYS = { problemas: 'Problemas', otros: 'Otros' }
-// "Precio: 15000" lines of older records are kept untouched among the lines we
-// don't own, and only shown (payments replace them).
-const ANESTHESIA_PREFIX = 'Anestesia: '
-const LEGACY_PRICE_PREFIX = 'Precio: '
-
-// tratamiento_realizado holds the "Anestesia: …" line, any old "Precio: …"
-// line and, after them, the free text of "Tratamiento realizado". Read line by
-// line (not with parseLines) so the free text keeps its blank lines.
-const EMPTY_TREATMENT = { anesthesiaLine: '', anesthesia: '', keptLines: [], original: '', freeText: '' }
-
-// Blank lines at the start or end are not part of the text.
-const trimBlankLines = (lines) => {
-  let start = 0
-  let end = lines.length
-  while (start < end && !lines[start].trim()) start += 1
-  while (end > start && !lines[end - 1].trim()) end -= 1
-  return lines.slice(start, end)
-}
-
-function parseTreatment(text) {
-  const treatment = { ...EMPTY_TREATMENT, keptLines: [] }
-  const free = []
-  ;(text ?? '').split('\n').forEach((line) => {
-    if (line.startsWith(ANESTHESIA_PREFIX) && !treatment.anesthesiaLine) {
-      treatment.anesthesiaLine = line
-      // As the form holds it: without the unit ("1,50 ml" -> "1,50").
-      treatment.anesthesia = fromStoredValues({ anestesia: line.slice(ANESTHESIA_PREFIX.length) }).anestesia
-    } else if (line.startsWith(ANESTHESIA_PREFIX) || line.startsWith(LEGACY_PRICE_PREFIX)) {
-      // Old prices (and a repeated anesthesia line) are kept exactly as they are.
-      treatment.keptLines.push(line)
-    } else {
-      free.push(line)
-    }
-  })
-  treatment.original = text ?? ''
-  treatment.freeText = trimBlankLines(free).join('\n')
-  return { treatment, freeText: treatment.freeText }
-}
-
-// Untouched, the text goes back exactly as it came (same order and blank
-// lines); otherwise an unchanged anesthesia still keeps its original line.
-function buildTreatment(form, stored, treatment) {
-  if (form.anestesia === treatment.anesthesia && form.tratamiento === treatment.freeText) {
-    return treatment.original
-  }
-  const anesthesia =
-    treatment.anesthesiaLine && form.anestesia === treatment.anesthesia
-      ? treatment.anesthesiaLine
-      : stored.anestesia
-        ? `${ANESTHESIA_PREFIX}${stored.anestesia}`
-        : ''
-  const free = trimBlankLines(form.tratamiento.split('\n'))
-  return [...(anesthesia ? [anesthesia] : []), ...treatment.keptLines, ...free].join('\n')
-}
 
 // migracion_pendiente reasons the old reader handles without losing anything:
 // lines out of order, or a contact value that is empty or too long (the backend
@@ -282,7 +238,6 @@ function toStoredValues(form) {
 }
 
 function fromStoredValues({ presion, ...values }) {
-  const withoutUnit = (text) => text.replace(/\s*(mmHg|lpm|ml)\s*$/i, '').trim()
   Object.keys(MEASURE_UNITS).forEach((field) => {
     if (values[field] != null) values[field] = withoutUnit(values[field])
   })
@@ -613,7 +568,7 @@ const sameField = (a, b, field) => isSameForm(a, b, [field])
 
 // The only fields a follow-up record ("seguimiento") shows and sends. The
 // anesthesia line lives in tratamiento_realizado and is kept as it is.
-const FOLLOW_UP_FIELDS = ['diagnostico', 'tratamiento', 'anestesia', 'pagos', 'sinCobro']
+const FOLLOW_UP_FIELDS = ['diagnostico', 'procedimientos', 'tratamiento', 'anestesia', 'pagos', 'sinCobro']
 // The ones on screen there: the anesthesia is sent but has no input.
 const FOLLOW_UP_VISIBLE_FIELDS = FOLLOW_UP_FIELDS.filter((field) => field !== 'anestesia')
 // The two views the selector above the record offers.
@@ -686,7 +641,7 @@ function readRecord(record, empty) {
     pending ? LEGACY_MEDICAL_KEYS : MEDICAL_KEYS,
   )
   const symptoms = parseLines(record.sintomas, SYMPTOM_KEYS)
-  const { treatment, freeText } = parseTreatment(record.tratamiento_realizado)
+  const treatment = parseTreatment(record.tratamiento_realizado)
   const { observations, drawing, version } = pending
     ? parseObservations(record.observaciones)
     : {
@@ -731,7 +686,8 @@ function readRecord(record, empty) {
     observaciones: observations,
     anestesia: treatment.anesthesia,
     diagnostico: record.diagnostico ?? '',
-    tratamiento: freeText,
+    procedimientos: treatment.procedures,
+    tratamiento: treatment.freeText,
     edad: record.edad != null ? String(record.edad) : '',
     receta,
     recetaOtro: record.receta_otro ?? '',
@@ -1793,6 +1749,12 @@ function ClinicalRecordModal({
     }))
   }
 
+  const toggleProcedure = (option) => {
+    // The backend's error is about the whole text, checkboxes included.
+    clearServerErrors('tratamiento')
+    toggleOption('procedimientos')(option)
+  }
+
   // Marking "Otro" shows its text field and moves the focus there.
   const toggleReceta = (code) => {
     clearServerErrors('receta', 'recetaOtro')
@@ -1899,6 +1861,7 @@ function ClinicalRecordModal({
         consume: CONSUMES,
         familiares: FAMILY_HISTORY,
         problemas: PROBLEMS,
+        procedimientos: PROCEDURES,
       },
       recetas: options.receta_medicamentos.map((option) => option.codigo),
       recetaOtro: RECETA_OTRO,
@@ -1933,6 +1896,7 @@ function ClinicalRecordModal({
       setForm((prev) => ({
         ...prev,
         diagnostico: '',
+        procedimientos: [],
         tratamiento: '',
         pagos: [newPaymentRow()],
         sinCobro: false,
@@ -2000,7 +1964,7 @@ function ClinicalRecordModal({
     // Fields of the follow-up view: the only ones it sends. Symptoms, health
     // history, contact, prescription and drawing are never in a follow-up PATCH,
     // so the backend leaves them as they are.
-    const treatmentText = buildTreatment(form, stored, rest.treatment)
+    const treatmentText = buildTreatment(form, stored.anestesia, rest.treatment)
     const followUpPayload = {
       diagnostico: form.diagnostico.trim(),
       // No price lines while the payments are protected: the backend keeps the saved one.
@@ -2873,11 +2837,10 @@ function ClinicalRecordModal({
 
                     <Section icon={Wallet} title="Tratamiento y cobro">
                       <div className="clinical-stack">
-                        <div className="clinical-grid clinical-grid--3">
+                        <div className="clinical-grid clinical-grid--3" hidden={isFollowUp}>
                           <InputField
                             id={FIELD_INPUT_IDS.anestesia}
                             label="Anestesia (ml)"
-                            hidden={isFollowUp}
                             error={fieldError('anestesia')}
                             inputMode="decimal"
                             name="anestesia"
@@ -2886,19 +2849,37 @@ function ClinicalRecordModal({
                             onBlur={checkField('anestesia')}
                             placeholder="Ej.: 1,50"
                           />
-                          <TextAreaField
-                            id={FIELD_INPUT_IDS.tratamiento}
-                            label="Tratamiento realizado"
-                            span={isFollowUp ? 3 : 2}
-                            error={fieldError('tratamiento')}
-                            name="tratamiento"
-                            value={form.tratamiento}
-                            onChange={handleChange}
-                            onBlur={checkField('tratamiento')}
-                            rows={3}
-                            placeholder="Ej.: Onicotomía y fresado de hiperqueratosis"
-                          />
                         </div>
+
+                        <fieldset className="clinical-fieldset">
+                          <legend className="clinical-field clinical-fieldset__legend">
+                            Tratamiento realizado
+                          </legend>
+                          <div className="clinical-grid clinical-grid--4">
+                            {PROCEDURES.map((option) => (
+                              <label key={option} className="clinical-check">
+                                <input
+                                  type="checkbox"
+                                  checked={form.procedimientos.includes(option)}
+                                  onChange={() => toggleProcedure(option)}
+                                />
+                                {option}
+                              </label>
+                            ))}
+                            <TextAreaField
+                              id={FIELD_INPUT_IDS.tratamiento}
+                              label="Otro"
+                              span={4}
+                              error={fieldError('tratamiento')}
+                              name="tratamiento"
+                              value={form.tratamiento}
+                              onChange={handleChange}
+                              onBlur={checkField('tratamiento')}
+                              rows={3}
+                              placeholder="Ej.: Fresado de talones"
+                            />
+                          </div>
+                        </fieldset>
 
                         {optionsError && (
                           <p className="clinical-message clinical-message--error" role="alert">
